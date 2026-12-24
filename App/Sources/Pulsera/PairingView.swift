@@ -5,6 +5,7 @@ struct PairingView: View {
     @State private var typed = ""
     @State private var chosen: BandLink.Found?
     @State private var needsAccount = 0
+    @ScaledMetric private var iconWidth: CGFloat = 26
     @FocusState private var isWriting: Bool
 
     private var account: AccountID? { AccountID(typed) }
@@ -72,7 +73,7 @@ struct PairingView: View {
             Image(systemName: "person.crop.circle")
                 .foregroundStyle(.secondary)
                 .imageScale(.large)
-                .frame(width: 24)
+                .frame(width: iconWidth)
             TextField("ID de cuenta de Huawei", text: $typed, axis: .vertical)
                 .font(.body.monospacedDigit())
                 .keyboardType(.numberPad)
@@ -113,7 +114,7 @@ struct PairingView: View {
                 Image(systemName: "applewatch")
                     .imageScale(.large)
                     .foregroundStyle(.tint)
-                    .frame(width: 24)
+                    .frame(width: iconWidth)
                 Text(band.name)
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 8)

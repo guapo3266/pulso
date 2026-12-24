@@ -52,9 +52,15 @@ struct BandDrawing: View {
         switch face {
         case .battery(let level?):
             ring(Double(level) / 100, color: level <= 15 ? .red : .green) {
-                Text("\(level)")
-                    .font(.system(size: height * 0.095, weight: .semibold, design: .rounded).monospacedDigit())
-                    .contentTransition(.numericText(value: Double(level)))
+                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    Text("\(level)")
+                        .font(.system(size: height * 0.09, weight: .semibold, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText(value: Double(level)))
+                    Text("%")
+                        .font(.system(size: height * 0.05, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize()
             }
         case .battery(nil):
             symbol("checkmark")

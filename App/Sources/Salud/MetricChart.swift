@@ -7,6 +7,8 @@ struct MetricChart: View {
     var isCompact = false
     var selected: MetricHistory.Point?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var color: Color { history.metric.color }
 
     var body: some View {
@@ -156,13 +158,13 @@ struct MetricChart: View {
             }
         case .week:
             AxisMarks(values: .stride(by: .day)) {
-                AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
+                AxisValueLabel(format: .dateTime.weekday(typeSize.isAccessibilitySize ? .narrow : .abbreviated), centered: true)
             }
         case .month:
             AxisMarks(values: .stride(by: .day, count: 7)) { week in
                 AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
                 // The two days left at the end have no room for theirs
-                if week.index < 4 { AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: .topLeading) }
+                if week.index < 4 { AxisValueLabel(format: typeSize.isAccessibilitySize ? .dateTime.day() : .dateTime.day().month(.abbreviated), anchor: .topLeading) }
             }
         }
     }
