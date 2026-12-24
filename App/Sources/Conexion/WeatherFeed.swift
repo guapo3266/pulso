@@ -10,6 +10,7 @@ final class WeatherFeed {
     private(set) var forecast: Forecast?
     // Why the band has none, or an old one
     private(set) var problem: String?
+    private(set) var isWorking = false
     // Location is off for Pulso
     var isDenied = false
 
@@ -62,6 +63,7 @@ final class WeatherFeed {
         guard !isOn else { return refresh(ifOlderThan: 0) }
         task?.cancel()
         task = nil
+        isWorking = false
         locator.cancel()
         forecast = nil
         problem = nil
@@ -81,11 +83,15 @@ final class WeatherFeed {
 
     func refresh(ifOlderThan age: TimeInterval = 1800) {
         guard isOn, task == nil, Self.isPast(sentAt, age) else { return }
+        problem = nil
+        isWorking = true
         task = Task {
             let time = BackgroundTime("Clima")
             await push()
             time.end()
-            if !Task.isCancelled { task = nil }
+            guard !Task.isCancelled else { return }
+            task = nil
+            isWorking = false
         }
     }
 
@@ -100,6 +106,7 @@ final class WeatherFeed {
             forecast.place = place.name
             guard !Task.isCancelled else { return }
             self.forecast = forecast
+            link.note(.info, "Clima: pronóstico leído")
         } catch {
             guard !Task.isCancelled else { return }
             problem = "Sin conexión"
@@ -121,6 +128,8 @@ final class WeatherFeed {
         guard UIApplication.shared.applicationState == .active else { return }
         let location = await locator.locate()
         guard !Task.isCancelled else { return }
+        // Never where it is: only how it went
+        if location == nil { link.note(.error, "Clima: sin ubicación (\(locator.reason))") }
         if locator.isDenied {
             isDenied = true
             turn(false)
@@ -132,11 +141,33 @@ final class WeatherFeed {
         }
         if let place, place.isAt(coordinate), !place.name.isEmpty { return }
         let latitude = Place.rounded(coordinate.latitude), longitude = Place.rounded(coordinate.longitude)
-        let request = MKReverseGeocodingRequest(location: CLLocation(latitude: latitude, longitude: longitude))
-        let name = try? await request?.mapItems.first?.addressRepresentations?.cityName
+        // The band shows the city, but the weather does not wait for it
+        let name = await within(5) {
+            let request = MKReverseGeocodingRequest(location: CLLocation(latitude: latitude, longitude: longitude))
+            return try? await request?.mapItems.first?.addressRepresentations?.cityName
+        }
         guard !Task.isCancelled else { return }
+        if name == nil { link.note(.info, "Clima: sin el nombre de la ciudad") }
         place = Place(latitude: latitude, longitude: longitude, name: name ?? "")
         UserDefaults.standard.set(try? JSONEncoder().encode(place), forKey: Key.place)
+    }
+}
+
+// nil when it takes longer. It is left behind and not waited for, as it may never notice that it was cancelled.
+@MainActor
+private func within<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T?) async -> T? {
+    await withCheckedContinuation { continuation in
+        var waiting: CheckedContinuation<T?, Never>? = continuation
+        func finish(_ result: T?) {
+            waiting?.resume(returning: result)
+            waiting = nil
+        }
+        let task = Task { @MainActor in finish(await work()) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds))
+            task.cancel()
+            finish(nil)
+        }
     }
 }
 
@@ -145,6 +176,11 @@ final class WeatherFeed {
 private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var waiting: CheckedContinuation<CLLocation?, Never>?
+    private var timeout: Task<Void, Never>?
+    private var problem: CLError.Code?
+
+    // For the log
+    var reason: String { "permiso \(manager.authorizationStatus.rawValue), error \(problem.map { "\($0.rawValue)" } ?? "ninguno")" }
 
     override init() {
         super.init()
@@ -156,24 +192,40 @@ private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate
 
     func locate() async -> CLLocation? {
         guard waiting == nil, !isDenied else { return nil }
+        problem = nil
         return await withCheckedContinuation {
             waiting = $0
-            if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() } else { manager.requestLocation() }
+            if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() } else { request() }
+        }
+    }
+
+    // The person may take their time to answer, iOS may not. The last place it knew is near enough.
+    private func request() {
+        manager.requestLocation()
+        timeout?.cancel()
+        timeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard !Task.isCancelled, let self else { return }
+            finish(manager.location)
         }
     }
 
     func cancel() { finish(nil) }
 
     private func finish(_ location: CLLocation?) {
+        timeout?.cancel()
         waiting?.resume(returning: location)
         waiting = nil
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         guard waiting != nil, manager.authorizationStatus != .notDetermined else { return }
-        if isDenied { finish(nil) } else { manager.requestLocation() }
+        if isDenied { finish(nil) } else { request() }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { finish(locations.last) }
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { finish(nil) }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        problem = (error as? CLError)?.code
+        finish(manager.location)
+    }
 }

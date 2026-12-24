@@ -132,11 +132,17 @@ private struct WeatherRow: View {
         Toggle(isOn: Binding { weather.isOn } set: { weather.turn($0) }) {
             HStack(spacing: 12) {
                 let sky = weather.forecast?.sky ?? .cloudy
-                Image(systemName: sky.icon)
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(sky.colors.0, sky.colors.1, sky.colors.2)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: iconWidth)
+                Group {
+                    if weather.isWorking, weather.forecast == nil {
+                        ProgressView()
+                    } else {
+                        Image(systemName: sky.icon)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(sky.colors.0, sky.colors.1, sky.colors.2)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .frame(width: iconWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Clima")
                     if let now {
