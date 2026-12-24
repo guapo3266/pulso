@@ -7,39 +7,9 @@ struct BandView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                VStack(spacing: 24) {
-                    BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
-                    switch link.state {
-                    case .ready: ready
-                    case .connecting: searching
-                    default: BandRecovery()
-                    }
-                }
-                .padding(.vertical, 24)
-                NavigationLink {
-                    TechnicalLogView()
-                } label: {
-                    HStack {
-                        Text("Registro técnico")
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .frame(minHeight: 24)
-                    .card(padding: 14)
-                }
-                .buttonStyle(CardButtonStyle())
-                Button(role: .destructive) { isForgetting = true } label: {
-                    Text("Olvidar pulsera")
-                        .foregroundStyle(.red)
-                        .frame(minHeight: 24)
-                        .card(padding: 14)
-                }
-                .buttonStyle(CardButtonStyle())
-                .confirmationDialog("Habrá que emparejarla otra vez. El historial no se borra.", isPresented: $isForgetting, titleVisibility: .visible) {
-                    Button("Olvidar pulsera", role: .destructive) { link.forgetBand() }
-                }
+                band.padding(.vertical, 24)
+                logRow
+                forgetRow
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -50,6 +20,47 @@ struct BandView: View {
         .navigationTitle(link.info?.name ?? "Pulsera")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: link.state) { old, new in old != new && new == .ready }
+    }
+
+    private var band: some View {
+        VStack(spacing: 24) {
+            BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
+            switch link.state {
+            case .ready: ready
+            case .connecting: searching
+            default: BandRecovery()
+            }
+        }
+    }
+
+    private var logRow: some View {
+        NavigationLink {
+            TechnicalLogView()
+        } label: {
+            HStack {
+                Text("Registro técnico")
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: 24)
+            .card(padding: 14)
+        }
+        .buttonStyle(CardButtonStyle())
+    }
+
+    private var forgetRow: some View {
+        Button(role: .destructive) { isForgetting = true } label: {
+            Text("Olvidar pulsera")
+                .foregroundStyle(.red)
+                .frame(minHeight: 24)
+                .card(padding: 14)
+        }
+        .buttonStyle(CardButtonStyle())
+        .confirmationDialog("Habrá que emparejarla otra vez. El historial no se borra.", isPresented: $isForgetting, titleVisibility: .visible) {
+            Button("Olvidar pulsera", role: .destructive) { link.forgetBand() }
+        }
     }
 
     private var ready: some View {
