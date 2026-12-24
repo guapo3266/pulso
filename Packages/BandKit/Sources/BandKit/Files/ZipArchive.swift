@@ -7,7 +7,7 @@ struct ZipArchive {
     enum Problem: Error { case notZip }
 
     // Nothing Pulso opens is near this; a damaged file may claim any size
-    private static let largest = 256 << 20
+    static let largest = 256 << 20
 
     private let bytes: [UInt8]
     private var entries: [String: (method: Int, compressed: Int, size: Int, offset: Int, crc: UInt32)] = [:]
@@ -31,11 +31,11 @@ struct ZipArchive {
 
     var names: [String] { entries.keys.sorted() }
 
-    // nil when it is missing or damaged
-    func file(_ name: String) -> [UInt8]? {
+    // nil when it is missing, damaged or bigger than it should be
+    func file(_ name: String, atMost limit: Int = largest) -> [UInt8]? {
         guard let entry = entries[name], entry.offset + 30 <= bytes.count, Self.u32(bytes, entry.offset) == 0x0403_4B50 else { return nil }
         let start = entry.offset + 30 + Self.u16(bytes, entry.offset + 26) + Self.u16(bytes, entry.offset + 28)
-        guard start + entry.compressed <= bytes.count, entry.size <= Self.largest else { return nil }
+        guard start + entry.compressed <= bytes.count, entry.size <= min(limit, Self.largest) else { return nil }
         let data = Array(bytes[start..<(start + entry.compressed)])
         let content: [UInt8]?
         switch entry.method {

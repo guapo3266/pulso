@@ -61,13 +61,13 @@ struct BackupRow: View {
             let backup = try await Task.detached {
                 let isOutside = url.startAccessingSecurityScopedResource()
                 defer { if isOutside { url.stopAccessingSecurityScopedResource() } }
-                return try Backup(file: Data(contentsOf: url))
+                return try Backup(file: Data(contentsOf: url, atMost: 2 * ZipArchive.largest))
             }.value
             try await model.restore(backup)
             finish()
         } failure: { error in
             switch error {
-            case Backup.Problem.notABackup: "No es un respaldo de Pulso"
+            case Backup.Problem.notABackup, is Data.TooBig: "No es un respaldo de Pulso"
             case Backup.Problem.fromANewerPulso: "Es de una versión más nueva de Pulso"
             default: "No se pudo importar"
             }

@@ -103,6 +103,20 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(backup, Backup(samples: [MinuteSample(minute: noon, heartRate: 71), MinuteSample(minute: noon + 1, steps: 15)]))
     }
 
+    // It must not pass for restored
+    func testADamagedTable() throws {
+        let noon = unix("2026-12-22T12:00:00Z")
+        let backup = Backup(samples: (0..<200).map { MinuteSample(minute: noon / 60 + $0, steps: $0 * 7919 % 97 + 1) }, stress: [StressReading(start: noon, end: noon + 60, score: 9)])
+        let whole = backup.tables
+        // The first table is actividad.csv, right after its header
+        var broken = whole
+        broken[60] ^= 0x5A
+        XCTAssertThrowsError(try Backup(file: broken)) { XCTAssertEqual($0 as? Backup.Problem, .notABackup) }
+        // Dates as a spreadsheet likes them
+        let zip = ZipArchive.make([("actividad.csv", Array("fecha,pasos\n22/12/26 12:00,15\n22/12/26 12:01,20\n".utf8))])
+        XCTAssertThrowsError(try Backup(file: Data(zip))) { XCTAssertEqual($0 as? Backup.Problem, .notABackup) }
+    }
+
     func testWhatIsNotABackup() {
         func problem(_ data: Data) -> Backup.Problem? {
             do { _ = try Backup(file: data) } catch { return error as? Backup.Problem }
@@ -130,6 +144,14 @@ final class BackupTests: XCTestCase {
         try await store.restore(try Backup(file: Data(json.utf8)))
         let all = try await store.backup()
         XCTAssertEqual(all, Backup(samples: [MinuteSample(minute: 29_000_000)]))
+
+        // A night that may be one, with figures that may not
+        let night = #"{"pulso":1,"sueno":[{"source":1,"start":1766600000,"end":1766610000,"segments":[],"hrv":9223372036854775807,"hrvBaseline":[-10,50],"heartRate":-9223372036854775808,"spo2":101,"score":88,"fellAsleep":9223372036854775807}]}"#
+        try await store.restore(try Backup(file: Data(night.utf8)))
+        let sleep = try await store.backup().sleep
+        var expected = SleepSession(source: .sequence, start: 1_766_600_000, end: 1_766_610_000, segments: [])
+        expected.score = 88
+        XCTAssertEqual(sleep, [expected])
         _ = await store.days(in: DateInterval(start: date("2020-01-01T00:00:00Z"), end: date("2027-01-01T00:00:00Z")))
     }
 

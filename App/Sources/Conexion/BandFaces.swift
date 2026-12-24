@@ -93,8 +93,8 @@ final class BandFaces {
             problem = "No se pudo instalar"
             return false
         }
-        progress = nil
-        await load()
+        // Afterwards, and not before the sheet closes: it has it already
+        Task { await load() }
         return true
     }
 
@@ -107,10 +107,11 @@ final class BandFaces {
     // MARK: - What to install
 
     func open(_ url: URL) {
+        guard progress == nil else { return }
         let isOutside = url.startAccessingSecurityScopedResource()
         defer { if isOutside { url.stopAccessingSecurityScopedResource() } }
         do {
-            draft = Draft(content: .package(try FacePackage(Data(contentsOf: url))))
+            draft = Draft(content: .package(try FacePackage(Data(contentsOf: url, atMost: FacePackage.largestFile))))
         } catch FacePackage.Problem.forAnotherScreen {
             problem = "Es para otra pantalla"
         } catch {
@@ -118,14 +119,30 @@ final class BandFaces {
         }
     }
 
-    // Upright, and no bigger than the screen can use with some zoom
     func open(photo data: Data) {
-        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                       kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
+        guard let image = Self.picture(data, largest: 1800) else {
             problem = "No se pudo abrir la foto"
             return
         }
         draft = Draft(content: .photo(image))
+    }
+
+    static func cover(_ package: FacePackage) -> UIImage? { package.cover.flatMap { picture($0, largest: 960) }.map(UIImage.init(cgImage:)) }
+
+    // Upright, and no bigger than the screen can use with some zoom
+    private static func picture(_ data: Data, largest: Int) -> CGImage? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: largest] as CFDictionary
+        return CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options) }
+    }
+}
+
+extension Data {
+    struct TooBig: Error {}
+
+    // Any file can be picked, also one that does not fit in the memory
+    init(contentsOf url: URL, atMost limit: Int) throws {
+        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit else { throw TooBig() }
+        try self.init(contentsOf: url)
     }
 }

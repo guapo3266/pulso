@@ -56,8 +56,27 @@ struct Backup: Equatable {
                          heartRate: heart($0.heartRate), spo2: value($0.spo2, 1...100), restingHeartRate: heart($0.restingHeartRate))
         }
         result.stress = stress.filter { isTime($0.start) && isTime($0.end) && $0.end >= $0.start && (0...100).contains($0.score) }
+        func range(_ range: ClosedRange<Int>?, in limits: ClosedRange<Int>) -> ClosedRange<Int>? {
+            range.flatMap { limits.contains($0.lowerBound) && limits.contains($0.upperBound) ? $0 : nil }
+        }
         result.sleep = sleep.filter { night in
             isPeriod(night.start, night.end) && night.segments.allSatisfy { isTime($0.start) && (0...2880).contains($0.minutes) }
+        }.map {
+            var night = $0
+            night.fellAsleep = night.fellAsleep.flatMap { isTime($0) ? $0 : nil }
+            night.wokeUp = night.wokeUp.flatMap { isTime($0) ? $0 : nil }
+            night.score = value(night.score, 0...100)
+            night.efficiency = value(night.efficiency, 0...100)
+            night.hrv = value(night.hrv, 0...1000)
+            night.hrvBaseline = range(night.hrvBaseline, in: 0...1000)
+            night.heartRate = heart(night.heartRate)
+            night.lowestHeartRate = heart(night.lowestHeartRate)
+            night.highestHeartRate = heart(night.highestHeartRate)
+            night.spo2 = value(night.spo2, 0...100)
+            night.lowestSpO2 = value(night.lowestSpO2, 0...100)
+            night.breathing = value(night.breathing, 0...1000)
+            night.wakeCount = value(night.wakeCount, 0...1000)
+            return night
         }
         result.workouts = workouts.filter { workout in
             isPeriod(workout.start, workout.end) && (0...7 * 86400).contains(workout.seconds) && workout.points.allSatisfy { isTime($0.time) }
@@ -67,6 +86,8 @@ struct Backup: Equatable {
             workout.distance = value(workout.distance)
             workout.steps = value(workout.steps)
             workout.averageHeartRate = heart(workout.averageHeartRate)
+            workout.heartRate = range(workout.heartRate, in: 1...255)
+            workout.kilometres = workout.kilometres.filter { (1...7200).contains($0) }
             workout.points = workout.points.map { Workout.Point(time: $0.time, heartRate: heart($0.heartRate), speed: value($0.speed)) }
             return workout
         }
@@ -158,32 +179,42 @@ extension Backup {
 
     init(tables zip: ZipArchive) throws {
         // A spreadsheet or a compressor may have put them in a folder
-        func rows(_ name: String) -> [Table.Row] {
-            let path = zip.names.first { $0 == name || $0.hasSuffix("/" + name) && !$0.hasPrefix("__MACOSX") }
-            return path.flatMap(zip.file).map(Table.rows) ?? []
+        func rows(_ name: String) throws -> [Table.Row] {
+            guard let path = zip.names.first(where: { $0 == name || $0.hasSuffix("/" + name) && !$0.hasPrefix("__MACOSX") }) else { return [] }
+            guard let data = zip.file(path) else { throw Problem.notABackup }
+            return Table.rows(data)
+        }
+        // A row may be odd. A whole table of them is a damaged one, or one whose dates a spreadsheet wrote its own way: better
+        // to say so than to pass for restored.
+        func read<T>(_ name: String, _ row: (Table.Row) -> T?) throws -> [T] {
+            let all = try rows(name)
+            let result = all.compactMap(row)
+            if result.isEmpty, !all.isEmpty { throw Problem.notABackup }
+            return result
         }
         guard zip.names.contains(where: { path in Name.all.contains { path == $0 || path.hasSuffix("/" + $0) } }) else { throw Problem.notABackup }
         self.init()
         var stamp = Stamp()
 
-        samples = rows(Name.samples).compactMap { row in
+        samples = try read(Name.samples) { row in
             stamp.time(row["fecha"]).map {
                 MinuteSample(minute: $0.flooredDivision(by: 60), steps: row.int("pasos"), calories: row.int("kcal"), distance: row.int("metros"),
                              heartRate: row.int("pulso"), spo2: row.int("oxigeno"), restingHeartRate: row.int("reposo"))
             }
         }
-        stress = rows(Name.stress).compactMap { row in
+        stress = try read(Name.stress) { row in
             guard let start = stamp.time(row["inicio"]), let end = stamp.time(row["fin"]), let score = row.int("estres") else { return nil }
             return StressReading(start: start, end: end, score: score)
         }
 
         var stages: [Int: [SleepSession.Segment]] = [:]
-        for row in rows(Name.stages) {
+        let segments: [(night: Int, segment: SleepSession.Segment)] = try read(Name.stages) { row in
             guard let night = stamp.time(row["sueno"]), let start = stamp.time(row["inicio"]), let minutes = row.int("minutos"),
-                  let stage = SleepStage.allCases.first(where: { $0.word == row["fase"] }) else { continue }
-            stages[night, default: []].append(.init(stage: stage, start: start, minutes: minutes))
+                  let stage = SleepStage.allCases.first(where: { $0.word == row["fase"] }) else { return nil }
+            return (night, .init(stage: stage, start: start, minutes: minutes))
         }
-        sleep = rows(Name.nights).compactMap { row in
+        for item in segments { stages[item.night, default: []].append(item.segment) }
+        sleep = try read(Name.nights) { row in
             guard let start = stamp.time(row["inicio"]), let end = stamp.time(row["fin"]) else { return nil }
             var night = SleepSession(source: row["completo"] == "0" ? .records : .sequence, start: start, end: end, segments: stages[start] ?? [])
             night.fellAsleep = stamp.time(row["dormido"])
@@ -203,19 +234,20 @@ extension Backup {
         }
 
         var points: [Int: [Workout.Point]] = [:]
-        for row in rows(Name.points) {
-            guard let workout = stamp.time(row["entrenamiento"]), let time = stamp.time(row["fecha"]) else { continue }
+        let beats: [(workout: Int, point: Workout.Point)] = try read(Name.points) { row in
+            guard let workout = stamp.time(row["entrenamiento"]), let time = stamp.time(row["fecha"]) else { return nil }
             let speed = Double(row["velocidad"].replacingOccurrences(of: ",", with: ".")).flatMap { (0...1000).contains($0) ? Int(($0 * 10).rounded()) : nil }
-            points[workout, default: []].append(.init(time: time, heartRate: row.int("pulso"), speed: speed))
+            return (workout, .init(time: time, heartRate: row.int("pulso"), speed: speed))
         }
-        workouts = rows(Name.workouts).compactMap { row in
+        for item in beats { points[item.workout, default: []].append(item.point) }
+        workouts = try read(Name.workouts) { row in
             guard let start = stamp.time(row["inicio"]), let end = stamp.time(row["fin"]) else { return nil }
             return Workout(start: start, end: end, kind: row.int("tipo") ?? 255, seconds: row.int("segundos") ?? max(0, end - start), calories: row.int("kcal"),
                            distance: row.int("metros"), steps: row.int("pasos"), heartRate: row.range("pulso_min", "pulso_max"),
                            averageHeartRate: row.int("pulso"), kilometres: row["kilometros"].split(separator: " ").compactMap { Int($0) }, points: points[start] ?? [])
         }
 
-        for row in rows(Name.totals) where !row["dia"].isEmpty {
+        for row in try rows(Name.totals) where !row["dia"].isEmpty {
             totals[row["dia"]] = DayTotals(steps: row.int("pasos") ?? 0, calories: row.int("kcal") ?? 0, distance: row.int("metros") ?? 0)
         }
     }

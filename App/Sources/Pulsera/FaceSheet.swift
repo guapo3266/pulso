@@ -10,13 +10,23 @@ struct FaceSheet: View {
     @State private var place: PhotoPlace
     // Where it was when the fingers came down
     @State private var start: PhotoPlace?
+    // Goes back to false also when iOS takes the gesture away
+    @GestureState private var isMoving = false
     @State private var isDone = false
 
     private let draft: BandFaces.Draft
+    private let cover: UIImage?
 
     init(draft: BandFaces.Draft) {
         self.draft = draft
-        if case .photo(let photo) = draft.content { _place = State(initialValue: PhotoPlace(photo)) } else { _place = State(initialValue: PhotoPlace(nil)) }
+        switch draft.content {
+        case .photo(let photo):
+            cover = nil
+            _place = State(initialValue: PhotoPlace(photo))
+        case .package(let package):
+            cover = BandFaces.cover(package)
+            _place = State(initialValue: PhotoPlace(nil))
+        }
     }
 
     private var faces: BandFaces { controls.faces }
@@ -32,7 +42,7 @@ struct FaceSheet: View {
                 if case .photo(let photo) = draft.content { choices(photo) }
                 Button { install() } label: { Text("Instalar").frame(maxWidth: .infinity) }
                     .mainAction()
-                    .disabled(link.state != .ready || faces.progress != nil)
+                    .disabled(link.state != .ready || link.isSyncing || faces.progress != nil)
             }
             .padding(24)
             .background(Color.backdrop)
@@ -42,6 +52,7 @@ struct FaceSheet: View {
                 }
             }
         }
+        .onChange(of: isMoving) { if !isMoving { start = nil } }
         .interactiveDismissDisabled(faces.progress != nil)
         .modifier(CallAlert(isSheet: true))
         .sensoryFeedback(.success, trigger: isDone)
@@ -59,7 +70,7 @@ struct FaceSheet: View {
             .accessibilityElement()
             .accessibilityLabel("Foto con la hora")
         case .package(let package):
-            if let cover = package.cover.flatMap(UIImage.init(data:)) {
+            if let cover {
                 Image(uiImage: cover).resizable()
             } else {
                 Text(package.title).foregroundStyle(.white)
@@ -74,7 +85,7 @@ struct FaceSheet: View {
                 start = from
                 place = from.moved(by: value.first?.translation ?? .zero, zoomed: value.second?.magnification ?? 1, width: width)
             }
-            .onEnded { _ in start = nil }
+            .updating($isMoving) { _, isMoving, _ in isMoving = true }
     }
 
     // Each one as it would look. They follow when the finger lifts: drawing all of them at every step is too much.
@@ -112,7 +123,7 @@ struct FaceSheet: View {
                 let cover = UIImage(cgImage: face.preview(scale: 2))
                 isInstalled = await faces.install(face.file(title: "Foto"), cover: cover)
             case .package(let package):
-                isInstalled = await faces.install(package.face, cover: package.cover.flatMap(UIImage.init(data:)))
+                isInstalled = await faces.install(package.face, cover: cover)
             }
             guard isInstalled else { return }
             isDone.toggle()

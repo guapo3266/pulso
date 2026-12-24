@@ -186,7 +186,7 @@ final class BandLink: NSObject {
             // The band has a new night: read it the usual way. An offer that comes too late for the reading that asked
             // for it lands here too, and must not start one reading after another.
             guard let self, offer.file.type == FileDownload.Kind.sleep.type else { return }
-            guard self.state == .ready, !self.isSyncing else { self.hasOffer = true; return }
+            guard self.state == .ready, self.commands.current == nil else { self.hasOffer = true; return }
             guard self.lastOffer.map({ Date().timeIntervalSince($0) > 600 }) ?? true else { return }
             self.lastOffer = Date()
             self.sync()
@@ -724,7 +724,9 @@ final class BandLink: NSObject {
                     note(.error, "\(label): \(error)")
                     continuation.resume(throwing: error)
                 }
-            }, failed: { _ in })
+                // A night it offered meanwhile
+                if hasOffer, state == .ready, !Task.isCancelled { try await readHistory() }
+            }, failed: { [self] in note(.error, "\($0)") })
         }
     }
 
