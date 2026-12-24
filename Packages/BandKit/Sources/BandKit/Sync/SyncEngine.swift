@@ -25,14 +25,26 @@ struct SyncEngine {
 
     // `changed` is called whenever there is something new to show. A part that fails is reported and the others go on;
     // only losing the connection ends it. The files of stress and sleep, the expensive part, are left out when they were
-    // read less than `filesEvery` seconds ago.
+    // read less than `filesEvery` seconds ago. `progress` goes from 0 to 1 over all the parts.
     func run(now: Date = Date(), filesEvery: TimeInterval = 0, progress: (Double) -> Void = { _ in }, changed: () -> Void = {}) async throws -> Report {
         var report = Report()
         var marks = await store.marks()
 
         func isDue(_ mark: Date?) -> Bool { mark.map { !(0..<filesEvery).contains(now.timeIntervalSince($0)) } ?? true }
 
-        func part(_ name: String, _ work: () async throws -> Void) async throws {
+        let readsStress = capabilities?.supports(0x20, 0x09) == true && isDue(marks.stress)
+        let readsSleep = isDue(marks.sleep)
+        let readsWorkouts = capabilities?.supports(Workouts.serviceId, Workouts.Command.list) == true
+        let lastMinutes = since(marks.activity, now: now, overlap: 1800)
+
+        // The seconds each part takes on a Band 10, more or less. The minutes depend on how long it has been, and a file on
+        // the band, which needs a while to get it ready however small it is.
+        let totalsTime = 0.5, stressTime = 3.0, sleepTime = 2.5, workoutsTime = 1.0
+        let activityTime = 1 + 4.5 * now.timeIntervalSince(lastMinutes) / 86400
+        let time = totalsTime + activityTime + (readsStress ? stressTime : 0) + (readsSleep ? sleepTime : 0) + (readsWorkouts ? workoutsTime : 0)
+        var done = 0.0
+
+        func part(_ name: String, takes seconds: Double, _ work: () async throws -> Void) async throws {
             report.parts += 1
             do {
                 try await work()
@@ -45,14 +57,16 @@ struct SyncEngine {
                 session.log(.error, "\(name): \(error)")
                 report.failed.append(name)
             }
+            done += seconds
+            progress(min(1, done / time))
         }
 
-        try await part("Pasos") {
+        try await part("Pasos", takes: totalsTime) {
             try await store.set(try await session.dayTotals(), at: now)
         }
-        try await part("Actividad") {
+        try await part("Actividad", takes: activityTime) {
             var isEmpty = true
-            try await session.samples(from: since(marks.activity, now: now, overlap: 1800), to: now, progress: progress) {
+            try await session.samples(from: lastMinutes, to: now, progress: { progress(min(1, (done + activityTime * $0) / time)) }) {
                 try await store.add($0)
                 if !$0.isEmpty { isEmpty = false }
             }
@@ -61,8 +75,8 @@ struct SyncEngine {
             marks.activity = now
             try await store.set(marks)
         }
-        if let capabilities, capabilities.supports(0x20, 0x09), isDue(marks.stress) {
-            try await part("Estrés") {
+        if readsStress {
+            try await part("Estrés", takes: stressTime) {
                 guard try await file(.stress, since: since(marks.stress, now: now, overlap: 6 * 3600), now: now, read: { bytes in
                     let readings = StressFile.parse(bytes)
                     try await store.add(readings)
@@ -72,8 +86,8 @@ struct SyncEngine {
                 try await store.set(marks)
             }
         }
-        if isDue(marks.sleep) {
-            try await part("Sueño") {
+        if readsSleep {
+            try await part("Sueño", takes: sleepTime) {
                 // Taken for a band without sequence_data it would be asked for the old records, and the nights it has
                 // would count as read
                 guard let capabilities, !(capabilities.supports(0x01, 0x37) && capabilities.expanded.isEmpty) else {
@@ -93,8 +107,8 @@ struct SyncEngine {
                 try await store.set(marks)
             }
         }
-        if let capabilities, capabilities.supports(Workouts.serviceId, Workouts.Command.list) {
-            try await part("Entrenamientos") {
+        if readsWorkouts {
+            try await part("Entrenamientos", takes: workoutsTime) {
                 try await session.workouts(from: since(marks.workouts, now: now, overlap: 86400), to: now, isKnown: { await store.has($0) },
                                            each: { try await store.add([$0]) })
                 marks.workouts = now

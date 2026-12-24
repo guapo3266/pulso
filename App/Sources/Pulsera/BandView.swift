@@ -5,7 +5,7 @@ struct BandView: View {
     @Environment(BandControls.self) private var controls
     @State private var isForgetting = false
 
-    private var name: String { link.info?.name ?? "Pulsera" }
+    private var name: String { link.info?.title ?? "Pulsera" }
     private var isReady: Bool { link.state == .ready }
 
     var body: some View {

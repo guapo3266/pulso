@@ -69,7 +69,11 @@ struct BandDrawing: View {
             symbol("dot.radiowaves.left.and.right")
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
         case .progress(let fraction?):
-            ring(fraction, color: .white) { symbol("arrow.triangle.2.circlepath", scale: 0.8) }
+            // The band goes quiet while it gets a file ready: the arrows go on turning
+            ring(fraction, color: .white) {
+                symbol("arrow.triangle.2.circlepath", scale: 0.8)
+                    .symbolEffect(.rotate, options: .repeating, isActive: !reduceMotion)
+            }
         case .progress(nil):
             ProgressView().controlSize(.large)
         case .confirm:
@@ -122,7 +126,7 @@ struct BandDrawing: View {
 extension BandLink.State {
     func face(battery: Int?, isSyncing: Bool, progress: Double?) -> BandDrawing.Face {
         switch self {
-        case .ready: isSyncing ? .progress(progress) : .battery(battery)
+        case .ready: isSyncing ? .progress(progress ?? 0) : .battery(battery)
         case .noBand, .connecting: .searching
         case .pairing(.confirmOnBand): .confirm
         case .pairing: .progress(nil)

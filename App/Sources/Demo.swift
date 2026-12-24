@@ -36,6 +36,7 @@ struct Demo {
             $0.demoFirstTime()
             $0.demoLog([(.info, "Conectada"), (.error, "La pulsera no respondió")])
         }
+        case "pulsera-leyendo": BandLink(store: store, demo: .ready) { $0.demoReading() }
         case "error": BandLink(store: store, demo: .failed(.pairingReplaced))
         case "en-vivo": BandLink(store: store, demo: .ready) { $0.demoHeartRate((0..<90).map { 68 + Int(6 * sin(Double($0) / 7)) + $0 % 3 }) }
         case "registro": BandLink(store: store, demo: .ready) {
@@ -102,7 +103,7 @@ struct Demo {
         case "sueno": RootView(.sleep)
         case "sueno-abajo": RootView(.sleep).defaultScrollAnchor(.bottom)
         case "hoy-abajo": RootView(.today).defaultScrollAnchor(.bottom)
-        case "pulsera", "pulsera-liberada", "pulsera-sonando": RootView(.band)
+        case "pulsera", "pulsera-liberada", "pulsera-sonando", "pulsera-leyendo": RootView(.band)
         case "pulsera-abajo": RootView(.band).defaultScrollAnchor(.bottom)
         case "ajustes", "ajustes-nuevos": NavigationStack { BandSettingsView() }
         case "alarmas", "alarmas-vacia": NavigationStack { AlarmsView() }

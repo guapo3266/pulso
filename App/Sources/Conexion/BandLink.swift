@@ -141,7 +141,7 @@ final class BandLink: NSObject {
         makeSession()
         if state != .noBand {
             hasPaired = true
-            info = BandInfo(model: "NOR-B29", name: "HUAWEI Band 10", firmware: "5.0.0.167")
+            info = BandInfo(model: "NOR-B29", name: "NOR-B29", firmware: "5.0.0.167")
             capabilities = .demo
             battery = 76
             lastSync = Date().addingTimeInterval(-240)
@@ -156,6 +156,8 @@ final class BandLink: NSObject {
     }
 
     func demoFirstTime() { hasPaired = false }
+
+    func demoReading() { (isSyncing, syncProgress) = (true, 0.62) }
 
     func demoHeartRate(_ values: [Int]) {
         let start = Date().addingTimeInterval(-TimeInterval(values.count))
@@ -767,8 +769,7 @@ final class BandLink: NSObject {
         if let level = try? await session.battery() { save(battery: level) }
         if capabilities == nil, let told = try? await session.capabilities() { save(told) }
         let engine = SyncEngine(session: session, store: store, capabilities: capabilities)
-        // Only the minutes can be counted; what comes after them takes as long as it takes
-        let report = try await engine.run(filesEvery: filesEvery, progress: { [weak self] in self?.syncProgress = $0 < 1 ? $0 : nil },
+        let report = try await engine.run(filesEvery: filesEvery, progress: { [weak self] in self?.syncProgress = $0 },
                                           changed: { [weak self] in self?.onHistoryChange() })
         syncProblem = report.isComplete ? nil : report.failed.joined(separator: ", ")
         isUnfinished = filesEvery > 0

@@ -7,6 +7,9 @@ struct BandInfo: Codable, Equatable {
     var name: String?
     var firmware: String?
     var serial: String?
+
+    // It gives its model number for a name
+    var title: String? { name.map { $0.hasPrefix("NOR-B") ? "HUAWEI Band 10" : $0 } }
 }
 
 extension HuaweiSession {
