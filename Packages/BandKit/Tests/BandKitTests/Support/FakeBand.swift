@@ -485,7 +485,10 @@ final class FakeBand {
             for piece in pieces {
                 let other = piece.file != nil
                 let data = other ? [UInt8](repeating: 0xEE, count: piece.count) : Array(file.data[piece.offset..<(piece.offset + piece.count)])
-                let body = [piece.file ?? file.id] + Wire.be(piece.offset, 4) + [0] + data
+                var body: [UInt8] = [piece.file ?? file.id]
+                body += Wire.be(piece.offset, 4)
+                body.append(0)
+                body += data
                 if file.isPlain { sendPlain(0x2C, 0x05, body) } else { send(0x2C, 0x05, body) }
             }
         // The end of a file and the acknowledgement of an offer have no answer

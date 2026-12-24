@@ -224,10 +224,17 @@ final class RoundTripTests: XCTestCase {
         if kind == 0 { return random.bytes(Int.random(in: 0...80, using: &random)) }
         var out: [UInt8] = []
         for _ in 0..<Int.random(in: 1...5, using: &random) {
-            let tag = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x7F, 0x81, 0x82, 0x83, 0x84].randomElement(using: &random) ?? UInt8(1)
+            let known: [UInt8] = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x7F, 0x81, 0x82, 0x83, 0x84]
+            let tag = known[Int.random(in: 0..<known.count, using: &random)]
             let isContainer = tag >= 0x81 && depth < 3
-            let value = isContainer ? nonsense(&random, depth: depth + 1)
-                : Bool.random(using: &random) ? [UInt8](repeating: 0xFF, count: Int.random(in: 0...9, using: &random)) : random.bytes(Int.random(in: 0...12, using: &random))
+            let value: [UInt8]
+            if isContainer {
+                value = nonsense(&random, depth: depth + 1)
+            } else if Bool.random(using: &random) {
+                value = [UInt8](repeating: 0xFF, count: Int.random(in: 0...9, using: &random))
+            } else {
+                value = random.bytes(Int.random(in: 0...12, using: &random))
+            }
             out += Wire.tlv([tag: value])
         }
         if kind == 1, !out.isEmpty { out[Int.random(in: 0..<out.count, using: &random)] ^= UInt8.random(in: 1...255, using: &random) }

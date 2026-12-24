@@ -47,7 +47,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(sleep.map(\.start), [unix("2026-12-22T23:10:00Z")])
         let readings = await store.stress(in: ever)
         XCTAssertEqual(readings.map(\.score), [44, 61])
-        XCTAssertEqual(progress, [1 / 3, 2 / 3, 1])
+        XCTAssertEqual(progress, [1.0 / 3.0, 2.0 / 3.0, 1.0])
         let marks = await store.marks()
         XCTAssertEqual(marks, SyncMarks(activity: now, sleep: now, stress: now))
 
