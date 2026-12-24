@@ -1,0 +1,196 @@
+import XCTest
+@testable import BandKit
+
+@MainActor
+final class SyncEngineTests: XCTestCase {
+    private let ever = DateInterval(start: date("2026-01-01T00:00:00Z"), end: date("2027-12-31T00:00:00Z"))
+    private let now = date("2026-12-23T08:00:00Z")
+    private let night = SleepFile(nights: [SleepFile.night()]).bytes
+    private let noon = unix("2026-12-22T12:00:00Z")
+
+    private var stress: [UInt8] { SleepFile.stress([(noon, noon + 60, 44), (noon + 1800, noon + 1860, 61)]) }
+
+    // A band with a day of walking, a night and two stress readings
+    private func bandWithADay(timeScale: Double = 1) async throws -> FakeBand {
+        let band = try await makePairedBand(timeScale: timeScale)
+        band.totals = (321, 12, 230)
+        for i in 0..<25 { band.minutes[noon / 60 + i] = [0x42, 0, 10, UInt8(70 + i)] }
+        band.files = [.sleep(night), .stress(stress)]
+        return band
+    }
+
+    private func sync(_ band: FakeBand, _ store: HistoryStore, at time: Date? = nil, changed: () -> Void = {}) async throws -> SyncEngine.Report {
+        let capabilities = try await band.session.capabilities()
+        band.forgetMessages()
+        return try await SyncEngine(session: band.session, store: store, capabilities: capabilities).run(now: time ?? now, changed: changed)
+    }
+
+    // Start and end of the question
+    private func period(_ band: FakeBand, _ service: UInt8, _ command: UInt8, _ tags: (UInt8, UInt8)) -> [Int?] {
+        let message = band.messages(service, command).first?.tags
+        return [message?.number(tags.0), message?.number(tags.1)]
+    }
+
+    func testTheFirstReadingBringsEverything() async throws {
+        let band = try await bandWithADay()
+        let store = HistoryStore(folder: scratchFolder())
+        var progress: [Double] = []
+        let capabilities = try await band.session.capabilities()
+        let report = try await SyncEngine(session: band.session, store: store, capabilities: capabilities).run(now: now, progress: { progress.append($0) })
+        XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(band.complaints, [])
+
+        let samples = await store.samples(in: ever)
+        XCTAssertEqual(samples, (0..<25).map { MinuteSample(minute: noon / 60 + $0, steps: 10, heartRate: 70 + $0) })
+        let sleep = await store.sleep(in: ever)
+        XCTAssertEqual(sleep.map(\.score), [81])
+        XCTAssertEqual(sleep.map(\.start), [unix("2026-12-22T23:10:00Z")])
+        let readings = await store.stress(in: ever)
+        XCTAssertEqual(readings.map(\.score), [44, 61])
+        XCTAssertEqual(progress, [1 / 3, 2 / 3, 1])
+        let marks = await store.marks()
+        XCTAssertEqual(marks, SyncMarks(activity: now, sleep: now, stress: now))
+
+        let first = Int(now.timeIntervalSince1970) - 14 * 86400
+        XCTAssertEqual(period(band, 0x07, 0x0A, (3, 4)), [first, unix("2026-12-23T08:00:00Z")])
+        XCTAssertEqual(band.messages(0x2C, 0x01).map { $0.tags.number(0x05) }, [first, first])
+    }
+
+    func testTheNextReadingOverlapsAndChangesNothing() async throws {
+        let band = try await bandWithADay()
+        let folder = scratchFolder()
+        let store = HistoryStore(folder: folder)
+        _ = try await sync(band, store)
+        let before = contents(folder).filter { $0.key.hasPrefix("dias/") }
+        XCTAssertEqual(before.count, 2)
+
+        let later = now.addingTimeInterval(600)
+        let report = try await sync(band, store, at: later)
+        XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(contents(folder).filter { $0.key.hasPrefix("dias/") }, before)
+        let mark = Int(now.timeIntervalSince1970)
+        XCTAssertEqual(period(band, 0x07, 0x0A, (3, 4)), [mark - 1800, mark + 600])
+        XCTAssertEqual(band.messages(0x2C, 0x01).map { [$0.tags.text(0x01), $0.tags.number(0x05).map { "\($0)" }] },
+                       [["rrisqi_data.bin", "\(mark - 6 * 3600)"], ["sequence_data", "\(mark - 36 * 3600)"]])
+    }
+
+    func testAMarkInTheFutureIsNotBelieved() async throws {
+        let band = try await bandWithADay()
+        let store = HistoryStore(folder: scratchFolder())
+        try await store.set(SyncMarks(activity: now.addingTimeInterval(86400), sleep: nil, stress: nil))
+        _ = try await sync(band, store)
+        XCTAssertEqual(period(band, 0x07, 0x0A, (3, 4)).first, Int(now.timeIntervalSince1970) - 14 * 86400)
+    }
+
+    func testABandWithoutSequenceDataGivesItsOldSleepRecords() async throws {
+        let band = try await bandWithADay()
+        band.capabilities = []
+        let start = unix("2026-12-22T23:00:00Z")
+        band.oldSleep = [(7, start, 60), (6, start + 3600, 300), (7, start + 22800, 45)]
+        let store = HistoryStore(folder: scratchFolder())
+        let report = try await sync(band, store)
+        XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(band.messages(0x2C, 0x01).map { $0.tags.text(0x01) }, ["rrisqi_data.bin"])
+        let sleep = await store.sleep(in: ever)
+        XCTAssertEqual(sleep.map(\.source), [.records])
+        XCTAssertEqual(sleep.first?.segments.map(\.stage), [.deep, .light, .awake, .deep])
+        XCTAssertEqual(sleep.first?.segments.map(\.minutes), [60, 300, 20, 45])
+        XCTAssertEqual(band.complaints, [])
+    }
+
+    func testABandWithoutStressIsNotAskedForIt() async throws {
+        let band = try await bandWithADay()
+        band.commands[0x20] = nil
+        let report = try await sync(band, HistoryStore(folder: scratchFolder()))
+        XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(band.messages(0x2C, 0x01).map { $0.tags.text(0x01) }, ["sequence_data"])
+    }
+
+    func testAPartThatFailsDoesNotStopTheOthersAndIsReadAgain() async throws {
+        let band = try await bandWithADay(timeScale: 0.03)
+        band.refused = [[0x07, 0x03]: 0x186A4]
+        band.silent = [[0x07, 0x0B]]
+        band.files[1].start = .code(0x186A4)
+        let store = HistoryStore(folder: scratchFolder())
+        let report = try await sync(band, store)
+        XCTAssertEqual(report.failed, ["Pasos", "Actividad", "Estrés"])
+        let sleep = await store.sleep(in: ever)
+        XCTAssertEqual(sleep.count, 1)
+        let marks = await store.marks()
+        XCTAssertEqual(marks, SyncMarks(activity: nil, sleep: now, stress: nil))
+
+        band.refused = [:]
+        band.silent = []
+        band.files[1].start = .metadataAndSuccess
+        let second = try await sync(band, store, at: now.addingTimeInterval(60))
+        XCTAssertTrue(second.isComplete)
+        XCTAssertEqual(period(band, 0x07, 0x0A, (3, 4)).first, Int(now.timeIntervalSince1970) + 60 - 14 * 86400)
+        let samples = await store.samples(in: ever)
+        XCTAssertEqual(samples.count, 25)
+    }
+
+    func testLosingTheConnectionHalfwayKeepsWhatArrivedAndMovesNoMark() async throws {
+        for (step, saved) in [([0x07, 0x03], 0), ([0x07, 0x0B], 0), ([0x2C, 0x04], 25)] as [([UInt8], Int)] {
+            let band = try await bandWithADay()
+            let store = HistoryStore(folder: scratchFolder())
+            band.goesAwayOn = step
+            await XCTAssertThrowsAsync({ _ = try await sync(band, store) }) { assertDisconnected($0) }
+            let samples = await store.samples(in: ever)
+            XCTAssertEqual(samples.count, saved)
+            let marks = await store.marks()
+            XCTAssertEqual(marks, SyncMarks(activity: saved > 0 ? now : nil, sleep: nil, stress: nil))
+
+            band.reconnect()
+            try await band.session.pair(band: "band")
+            let report = try await sync(band, store)
+            XCTAssertTrue(report.isComplete)
+        }
+    }
+
+    // While the phone is writing nobody waits for the band, so nobody is told either
+    func testLosingTheConnectionBetweenTwoQuestionsAlsoEndsTheReading() async throws {
+        let band = try await bandWithADay()
+        let store = HistoryStore(folder: scratchFolder())
+        await XCTAssertThrowsAsync({ _ = try await sync(band, store, changed: { band.disconnect() }) }) { assertDisconnected($0) }
+        let marks = await store.marks()
+        XCTAssertEqual(marks, SyncMarks())
+    }
+
+    func testNothingNewErasesNothing() async throws {
+        let band = try await bandWithADay()
+        let folder = scratchFolder()
+        let store = HistoryStore(folder: folder)
+        _ = try await sync(band, store)
+        let before = contents(folder).filter { $0.key.hasPrefix("dias/") || $0.key.hasPrefix("crudos/") }
+        XCTAssertEqual(before.count, 4)
+
+        band.files = []
+        band.minutes = [:]
+        let report = try await sync(band, store, at: now.addingTimeInterval(3600))
+        XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(contents(folder).filter { $0.key.hasPrefix("dias/") || $0.key.hasPrefix("crudos/") }, before)
+    }
+
+    func testAFileNobodyUnderstandsIsStillKept() async throws {
+        let band = try await bandWithADay()
+        let strange = (0..<777).map { UInt8(truncatingIfNeeded: $0 &* 13) }
+        band.files = [.sleep(strange)]
+        let folder = scratchFolder()
+        let store = HistoryStore(folder: folder)
+        _ = try await sync(band, store)
+        XCTAssertEqual(contents(folder).filter { $0.key.hasPrefix("crudos/") }.map(\.value), [Data(strange)])
+        XCTAssertEqual(band.messages(0x2C, 0x06).count, 1)
+        let sleep = await store.sleep(in: ever)
+        XCTAssertEqual(sleep, [])
+    }
+
+    func testAFileThatCannotBeKeptStaysOnTheBand() async throws {
+        let band = try await bandWithADay()
+        let folder = scratchFolder()
+        // A file where the folder should go
+        try Data().write(to: folder)
+        let report = try await sync(band, HistoryStore(folder: folder))
+        XCTAssertEqual(report.failed, ["Pasos", "Actividad", "Estrés", "Sueño"])
+        XCTAssertEqual(band.messages(0x2C, 0x06).count, 0)
+    }
+}
