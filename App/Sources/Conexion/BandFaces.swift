@@ -14,6 +14,8 @@ final class BandFaces {
 
         let id = UUID()
         let content: Content
+        // The one in the band it will be the picture of, when it is not to be installed
+        var pictured: BandFace?
     }
 
     // nil until the band has told them
@@ -24,8 +26,9 @@ final class BandFaces {
     var problem: String?
 
     @ObservationIgnored private unowned let link: BandLink
-    // The band does not send pictures: these are of the ones that went from here
-    @ObservationIgnored private var covers: [String: UIImage] = [:]
+    // The band does not send pictures (Huawei Health has them from its store): these are of the ones that went from here,
+    // or were chosen here
+    private var covers: [String: UIImage] = [:]
     private static let folder = URL.applicationSupportDirectory.appending(path: "caratulas")
 
     init(link: BandLink) { self.link = link }
@@ -41,14 +44,21 @@ final class BandFaces {
 
     func load() async {
         guard progress == nil, let read = try? await link.perform({ try await $0.watchFaces() }) else { return }
+        for face in read where covers[face.id] == nil {
+            covers[face.id] = UIImage(contentsOfFile: Self.folder.appending(path: face.id + ".jpg").path)
+        }
         faces = read
     }
 
-    func cover(_ face: BandFace) -> UIImage? {
-        if let known = covers[face.id] { return known }
-        guard !face.isBuiltIn, let image = UIImage(contentsOfFile: Self.folder.appending(path: face.id + ".jpg").path) else { return nil }
-        covers[face.id] = image
-        return image
+    func cover(_ face: BandFace) -> UIImage? { covers[face.id] }
+
+    // The chosen part of a photo, as big as it will be shown
+    func setCover(_ photo: CGImage, area: CGRect, for face: BandFace) {
+        guard let part = photo.cropping(to: area) else { return }
+        let size = CGSize(width: PhotoFace.width * 2, height: PhotoFace.height * 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        keep(UIGraphicsImageRenderer(size: size, format: format).image { _ in UIImage(cgImage: part).draw(in: CGRect(origin: .zero, size: size)) }, for: face.id)
     }
 
     func use(_ face: BandFace) {
@@ -104,14 +114,19 @@ final class BandFaces {
         try? cover.jpegData(compressionQuality: 0.85)?.write(to: Self.folder.appending(path: id + ".jpg"), options: .atomic)
     }
 
-    // MARK: - What to install
+    // MARK: - What to install, or the picture of one that already is
 
-    func open(_ url: URL) {
+    func open(_ url: URL, for face: BandFace? = nil) {
         guard progress == nil else { return }
         let isOutside = url.startAccessingSecurityScopedResource()
         defer { if isOutside { url.stopAccessingSecurityScopedResource() } }
         do {
-            draft = Draft(content: .package(try FacePackage(Data(contentsOf: url, atMost: FacePackage.largestFile))))
+            let package = try FacePackage(Data(contentsOf: url, atMost: FacePackage.largestFile))
+            if let face {
+                if let cover = Self.cover(package) { keep(cover, for: face.id) } else { problem = "No trae imagen" }
+            } else {
+                draft = Draft(content: .package(package))
+            }
         } catch FacePackage.Problem.forAnotherScreen {
             problem = "Es para otra pantalla"
         } catch {
@@ -119,12 +134,13 @@ final class BandFaces {
         }
     }
 
-    func open(photo data: Data) {
-        guard let image = Self.picture(data, largest: 1800) else {
+    func open(photo data: Data, for face: BandFace? = nil) {
+        // Of a screenshot with many faces only a small part is used
+        guard let image = Self.picture(data, largest: face == nil ? 1800 : 3000) else {
             problem = "No se pudo abrir la foto"
             return
         }
-        draft = Draft(content: .photo(image))
+        draft = Draft(content: .photo(image), pictured: face)
     }
 
     static func cover(_ package: FacePackage) -> UIImage? { package.cover.flatMap { picture($0, largest: 960) }.map(UIImage.init(cgImage:)) }

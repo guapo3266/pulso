@@ -8,6 +8,8 @@ struct FacesView: View {
     @State private var photo: PhotosPickerItem?
     @State private var isPickingPhoto = false
     @State private var isPickingFile = false
+    // The one it is picked for, when it is only its picture
+    @State private var pictured: BandFace?
     @State private var isLoading = true
     @State private var deleted: BandFace?
 
@@ -33,20 +35,19 @@ struct FacesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu("Añadir", systemImage: "plus") {
-                Button("Foto", systemImage: "photo") { isPickingPhoto = true }
-                Button("Archivo .hwt", systemImage: "folder") { isPickingFile = true }
+                sources(for: nil)
             }
             .disabled(!isReady)
         }
         .photosPicker(isPresented: $isPickingPhoto, selection: $photo, matching: .images)
         .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [UTType(importedAs: "com.huawei.hwt")]) { result in
-            if case .success(let url) = result { faces.open(url) }
+            if case .success(let url) = result { faces.open(url, for: pictured) }
         }
         .onChange(of: photo) {
             guard let picked = photo else { return }
             photo = nil
-            Task {
-                if let data = try? await picked.loadTransferable(type: Data.self) { faces.open(photo: data) } else { faces.problem = "No se pudo abrir la foto" }
+            Task { [pictured] in
+                if let data = try? await picked.loadTransferable(type: Data.self) { faces.open(photo: data, for: pictured) } else { faces.problem = "No se pudo abrir la foto" }
             }
         }
         .confirmationDialog("Se borrará de la pulsera.", isPresented: Binding { deleted != nil } set: { if !$0 { deleted = nil } }, titleVisibility: .visible, presenting: deleted) { face in
@@ -59,6 +60,11 @@ struct FacesView: View {
         isLoading = true
         if isReady { await faces.load() }
         isLoading = false
+    }
+
+    @ViewBuilder private func sources(for face: BandFace?) -> some View {
+        Button("Foto", systemImage: "photo") { (pictured, isPickingPhoto) = (face, true) }
+        Button("Archivo .hwt", systemImage: "folder") { (pictured, isPickingFile) = (face, true) }
     }
 
     private func tile(_ face: BandFace) -> some View {
@@ -80,6 +86,7 @@ struct FacesView: View {
         .accessibilityLabel(face.name.isEmpty ? "Carátula" : face.name)
         .accessibilityAddTraits(face.isCurrent ? .isSelected : [])
         .contextMenu {
+            Menu("Vista previa", systemImage: "photo") { sources(for: face) }
             // The one in use and the band's own cannot be deleted
             if !face.isCurrent, !face.isBuiltIn {
                 Button("Eliminar", systemImage: "trash", role: .destructive) { deleted = face }

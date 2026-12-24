@@ -111,6 +111,7 @@ struct Demo {
         case "caratulas": NavigationStack { FacesView() }
         case "caratula-foto": FaceSheet(draft: .init(content: .photo(Self.photo)))
         case "caratula-instalando": FaceSheet(draft: .init(content: .photo(Self.photo)))
+        case "caratula-vista": FaceSheet(draft: .init(content: .photo(Self.photo), pictured: BandFace(id: "1002", version: "1.0.0", type: 2)))
         case "entrenamientos": NavigationStack { WorkoutsView() }
         case "entrenamiento": NavigationStack { WorkoutView(workout: DemoData.workouts()[0]) }
         case "registro": NavigationStack { TechnicalLogView() }

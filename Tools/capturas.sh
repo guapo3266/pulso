@@ -46,7 +46,7 @@ shot() { # name, screen
 }
 
 # PANTALLAS: only these, to look at a change
-SCREENS="${PANTALLAS:-hoy hoy-abajo sueno sueno-abajo pulsera pulsera-abajo pulsera-sonando pulsera-leyendo pulsera-liberada ajustes ajustes-nuevos alarmas alarmas-vacia alarma caratulas caratula-foto caratula-instalando entrenamientos entrenamiento emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error}"
+SCREENS="${PANTALLAS:-hoy hoy-abajo sueno sueno-abajo pulsera pulsera-abajo pulsera-sonando pulsera-leyendo pulsera-liberada ajustes ajustes-nuevos alarmas alarmas-vacia alarma caratulas caratula-foto caratula-instalando caratula-vista entrenamientos entrenamiento emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error}"
 LARGE="hoy sueno pulsera pulsera-abajo ajustes alarmas alarma caratulas caratula-foto entrenamientos entrenamiento pasos emparejar-cuenta en-vivo"
 for LOOK in $LOOKS; do
   case $LOOK in oscuro) MODE=dark ;; *) MODE=light ;; esac

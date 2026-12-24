@@ -39,10 +39,18 @@ struct FaceSheet: View {
                         if let progress = faces.progress { InstallProgress(progress: progress) }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if case .photo(let photo) = draft.content { choices(photo) }
-                Button { install() } label: { Text("Instalar").frame(maxWidth: .infinity) }
-                    .mainAction()
-                    .disabled(link.state != .ready || link.isSyncing || faces.progress != nil)
+                if case .photo(let photo) = draft.content {
+                    if let pictured = draft.pictured {
+                        Button { save(photo, for: pictured) } label: { Text("Guardar").frame(maxWidth: .infinity) }.mainAction()
+                    } else {
+                        choices(photo)
+                    }
+                }
+                if draft.pictured == nil {
+                    Button { install() } label: { Text("Instalar").frame(maxWidth: .infinity) }
+                        .mainAction()
+                        .disabled(link.state != .ready || link.isSyncing || faces.progress != nil)
+                }
             }
             .padding(24)
             .background(Color.backdrop)
@@ -63,12 +71,17 @@ struct FaceSheet: View {
         switch draft.content {
         case .photo(let photo):
             GeometryReader { proxy in
-                FacePicture(face: face(photo, layout, at: place), scale: 2.5)
-                    .equatable()
-                    .gesture(moving(width: proxy.size.width), isEnabled: faces.progress == nil)
+                Group {
+                    if draft.pictured == nil {
+                        FacePicture(face: face(photo, layout, at: place), scale: 2.5).equatable()
+                    } else {
+                        Image(decorative: photo.cropping(to: place.area) ?? photo, scale: 1).resizable()
+                    }
+                }
+                .gesture(moving(width: proxy.size.width), isEnabled: faces.progress == nil)
             }
             .accessibilityElement()
-            .accessibilityLabel("Foto con la hora")
+            .accessibilityLabel(draft.pictured == nil ? "Foto con la hora" : "Foto")
         case .package(let package):
             if let cover {
                 Image(uiImage: cover).resizable()
@@ -112,6 +125,12 @@ struct FaceSheet: View {
 
     private func face(_ photo: CGImage, _ layout: PhotoFace.Layout, at place: PhotoPlace) -> PhotoFace {
         PhotoFace(photo: photo, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
+    }
+
+    private func save(_ photo: CGImage, for face: BandFace) {
+        faces.setCover(photo, area: place.area, for: face)
+        isDone.toggle()
+        dismiss()
     }
 
     private func install() {
