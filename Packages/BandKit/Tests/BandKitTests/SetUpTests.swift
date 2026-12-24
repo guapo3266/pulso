@@ -102,6 +102,29 @@ final class SetUpTests: XCTestCase {
         XCTAssertTrue(band.session.isPaired)
     }
 
+    func testSilenceIsNotARefusalOfTheAccount() async throws {
+        for isSilent in [true, false] {
+            let band = try await makePairedBand(timeScale: 0.02)
+            if isSilent { band.silent = [[0x1A, 0x05]] } else { band.refused = [[0x1A, 0x05]: 0x186A4] }
+            let result = try await band.session.setUp(bandName: "", account: account)
+            XCTAssertEqual(result.failed, [SetupResult.account])
+            XCTAssertEqual(result.refused, isSilent ? [] : [SetupResult.account])
+        }
+    }
+
+    func testRefusedCapabilitiesAreNotABandThatCanDoNothing() async throws {
+        let teller = try await makePairedBand()
+        let known = try await teller.session.capabilities()
+        for question in [[0x01, 0x02], [0x01, 0x03]] as [[UInt8]] {
+            let band = try await makePairedBand()
+            band.refused = [question: 0x186A4]
+            let result = try await band.session.setUp(bandName: "", account: account, known: known)
+            XCTAssertEqual(result.failed, ["Capacidades"])
+            XCTAssertNil(result.capabilities)
+            XCTAssertEqual(band.messages(0x1A, 0x05).count, 1)
+        }
+    }
+
     func testWhatTheBandSaidLastTimeServesWhenItDoesNotSayItNow() async throws {
         let teller = try await makePairedBand()
         let known = try await teller.session.capabilities()

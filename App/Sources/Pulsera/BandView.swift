@@ -33,6 +33,10 @@ struct BandView: View {
             switch link.state {
             case .ready: ready
             case .connecting: searching
+            // Often because Huawei Health has it: the way to leave it there
+            case .failed, .pairing:
+                BandRecovery()
+                release
             default: BandRecovery()
             }
         }
@@ -70,19 +74,7 @@ struct BandView: View {
 
     private var ready: some View {
         VStack(spacing: 24) {
-            if link.accountRejected {
-                VStack(spacing: 12) {
-                    Text("La pulsera no aceptó el ID de cuenta").font(.headline).multilineTextAlignment(.center)
-                    Button("Corregir") { link.chooseAgain() }.buttonStyle(.glass).controlSize(.large).fontWeight(.semibold)
-                }
-            } else if let problem = link.syncProblem {
-                Label("No se pudo leer: \(problem.lowercased())", systemImage: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-            } else {
-                lastSync
-            }
+            if link.accountRejected || link.syncProblem != nil { BandProblem() } else { lastSync }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }
                 VStack(spacing: 12) { actions }
@@ -116,6 +108,29 @@ struct BandView: View {
             .buttonStyle(.glass)
             .controlSize(.large)
             .fontWeight(.semibold)
+    }
+}
+
+// What went wrong with a band that is connected
+struct BandProblem: View {
+    @Environment(BandLink.self) private var link
+    @State private var isCorrecting = false
+
+    var body: some View {
+        if link.accountRejected {
+            VStack(spacing: 12) {
+                Text("La pulsera no aceptó el ID de cuenta").font(.headline).multilineTextAlignment(.center)
+                Button("Corregir") { isCorrecting = true }.buttonStyle(.glass).controlSize(.large).fontWeight(.semibold)
+            }
+            .confirmationDialog("Habrá que emparejarla otra vez. El historial no se borra.", isPresented: $isCorrecting, titleVisibility: .visible) {
+                Button("Corregir", role: .destructive) { link.chooseAgain() }
+            }
+        } else if let problem = link.syncProblem {
+            Label("No se pudo leer: \(problem.lowercased())", systemImage: "exclamationmark.triangle.fill")
+                .symbolRenderingMode(.multicolor)
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+        }
     }
 }
 

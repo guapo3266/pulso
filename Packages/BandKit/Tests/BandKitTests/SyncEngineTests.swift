@@ -261,6 +261,25 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(band.messages(0x2C, 0x06).count, 1)
         let sleep = await store.sleep(in: ever)
         XCTAssertEqual(sleep, [])
+
+        // The band does not hand it out again, and that must not pass for a night that was read
+        band.files = []
+        let again = try await sync(band, store, at: now.addingTimeInterval(3600))
+        XCTAssertEqual(again.failed, ["Sueño"])
+        let later = await store.marks()
+        XCTAssertNil(later.sleep)
+    }
+
+    func testAKeptFileIsReadAgainWhenThereIsNothingNew() async throws {
+        let store = HistoryStore(folder: scratchFolder())
+        // Kept by a version that did not understand it
+        try await store.keepRaw(night, name: "sequence_data", at: now)
+        let band = try await bandWithADay()
+        band.files = []
+        let report = try await sync(band, store)
+        XCTAssertTrue(report.isComplete)
+        let sleep = await store.sleep(in: ever)
+        XCTAssertEqual(sleep.map(\.start), [unix("2026-12-22T23:20:00Z")])
     }
 
     func testAFileThatCannotBeKeptStaysOnTheBand() async throws {

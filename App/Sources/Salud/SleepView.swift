@@ -11,7 +11,7 @@ struct SleepView: View {
     private struct Load: Hashable { let revision: Int, today: Date }
 
     private var night: Night? {
-        nights?.first { $0.day == chosen } ?? nights?.last { !$0.sessions.isEmpty }
+        nights?.first { $0.day == chosen } ?? nights?.last { $0.main != nil } ?? nights?.last { !$0.sessions.isEmpty }
     }
 
     var body: some View {
@@ -35,6 +35,7 @@ struct SleepView: View {
         .background(Color.backdrop)
         .navigationTitle((night?.day ?? today).dayTitle(short: typeSize.isAccessibilitySize))
         .followsToday($today)
+        .onChange(of: today) { chosen = nil }
         .sensoryFeedback(.selection, trigger: chosen)
         .task(id: Load(revision: model.revision, today: today)) {
             let loaded = await Night.load(today: today, from: model.store)
@@ -82,7 +83,8 @@ private struct Night: Identifiable, Equatable {
     // Whole weeks up to today, from the first with a night. Empty without any.
     static func load(today: Date, from store: HistoryStore) async -> [Night] {
         let calendar = Calendar.current
-        let days = (0..<weeks * 7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+        // startOfDay again: where the clocks change at midnight a day begins at 1:00
+        let days = (0..<weeks * 7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today).map(calendar.startOfDay(for:)) }
         guard let start = days.first, let end = calendar.date(byAdding: .day, value: 1, to: today) else { return [] }
         let byDay = Dictionary(grouping: await store.sleep(in: DateInterval(start: start, end: end))) { calendar.startOfDay(for: $0.interval.end) }
         let nights = days.map { Night(day: $0, sessions: byDay[$0] ?? []) }
@@ -308,7 +310,8 @@ private struct NapCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardTitle(name: "Siesta", icon: "powersleep", color: .sleep)
+            // The other half of a broken night is not a nap
+            CardTitle(name: nap.isNap ? "Siesta" : "Sueño", icon: nap.isNap ? "powersleep" : "bed.double.fill", color: .sleep)
             HStack(alignment: .firstTextBaseline) {
                 Figure(Quantity.duration(minutes: nap.asleepMinutes))
                 Spacer(minLength: 8)

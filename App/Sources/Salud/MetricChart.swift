@@ -138,7 +138,9 @@ struct MetricChart: View {
             return (history.points.isEmpty ? 89 : min(89, low - 1))...101
         case .heartRate:
             guard !history.points.isEmpty else { return 40...120 }
-            return (min(low, Double(history.resting ?? 200)) - 5)...(high + 5)
+            // Asleep it stays below the resting one, which then sets the top
+            let resting = (history.points.compactMap(\.resting) + [history.resting].compactMap { $0 }).map(Double.init)
+            return (min(low, resting.min() ?? low) - 5)...(max(high, resting.max() ?? high) + 5)
         case .hrv:
             let bounds = [low, high] + (history.usual.map { [Double($0.lowerBound), Double($0.upperBound)] } ?? [])
             guard !history.points.isEmpty else { return 20...80 }

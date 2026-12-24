@@ -112,12 +112,15 @@ struct SyncEngine {
             session.log(.info, "\(kind.name): la pulsera no lo ofreció")
             return false
         }
-        guard let bytes = downloaded else { return true }
+        // With nothing new, the last one again: it may be one that nobody understood, and the band does not repeat it
+        var latest = downloaded
+        if latest == nil { latest = await store.lastRaw(kind.name) }
+        guard let bytes = latest else { return true }
         let count = try await read(bytes)
         guard count > 0 || bytes.count <= kind.emptySize else {
             throw HuaweiAuthError.unexpected("\(kind.name): \(bytes.count) B sin registros conocidos")
         }
-        session.log(.success, "\(kind.name): \(count) registros")
+        if downloaded != nil { session.log(.success, "\(kind.name): \(count) registros") }
         return true
     }
 }

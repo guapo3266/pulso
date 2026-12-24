@@ -10,6 +10,8 @@ struct PairingView: View {
 
     private var account: AccountID? { AccountID(typed) }
 
+    private static func digits(_ text: String) -> String { String(text.filter { $0.isASCII && $0.isNumber }.prefix(32)) }
+
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
@@ -60,10 +62,10 @@ struct PairingView: View {
         .sensoryFeedback(.error, trigger: needsAccount)
     }
 
-    // A pairing under way, or one that failed
+    // One that failed has its own way back to the list
     private var canCancel: Bool {
         switch link.state {
-        case .connecting, .pairing, .failed: true
+        case .connecting, .pairing: true
         default: false
         }
     }
@@ -78,10 +80,15 @@ struct PairingView: View {
                 .font(.body.monospacedDigit())
                 .keyboardType(.numberPad)
                 .focused($isWriting)
-                .onChange(of: typed) {
-                    let grouped = AccountID.group(String(typed.filter { $0.isASCII && $0.isNumber }.prefix(32)))
-                    if grouped != typed { typed = grouped }
+                .onChange(of: typed) { old, new in
+                    // Not while a digit in the middle is being corrected: writing the text again sends the cursor to the end
+                    let before = Self.digits(old), now = Self.digits(new)
+                    let isClean = new.filter { !$0.isWhitespace } == now
+                    guard !isClean || (before != now && (now.hasPrefix(before) || before.hasPrefix(now))) else { return }
+                    let grouped = AccountID.group(now)
+                    if grouped != new { typed = grouped }
                 }
+                .onChange(of: isWriting) { if !isWriting { typed = AccountID.group(Self.digits(typed)) } }
             if typed.isEmpty {
                 PasteButton(payloadType: String.self) { texts in
                     Task { @MainActor in typed = texts.first ?? "" }

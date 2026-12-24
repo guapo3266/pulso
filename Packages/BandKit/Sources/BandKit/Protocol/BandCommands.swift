@@ -88,7 +88,8 @@ extension HuaweiSession {
     func capabilities() async throws -> BandCapabilities {
         var result = BandCapabilities()
         let services = try await request(0x01, 0x02, HuaweiTLV().with(0x01, BandCapabilities.knownServices), label: "Servicios")
-        let flags = services.tlv?.value(0x02) ?? []
+        // A refusal is not a band that can do nothing
+        guard let flags = services.tlv?.value(0x02) else { throw HuaweiAuthError.unexpected("Servicios") }
         result.services = [0x01] + zip(BandCapabilities.knownServices, flags).filter { $0.1 == 1 }.map(\.0)
 
         // As many services per question as fit in one slice (SupportedCommands.Request.addCommandsForService)
@@ -107,7 +108,8 @@ extension HuaweiSession {
         if !question.items.isEmpty { questions.append(question) }
         for question in questions {
             let response = try await request(0x01, 0x03, HuaweiTLV().with(0x81, question.serialize()), label: "Comandos")
-            result.commands.merge(Self.supportedCommands(response.tlv ?? HuaweiTLV())) { $1 }
+            guard let tlv = response.tlv, tlv.value(0x81) != nil else { throw HuaweiAuthError.unexpected("Comandos") }
+            result.commands.merge(Self.supportedCommands(tlv)) { $1 }
         }
         if result.supports(0x01, 0x37) {
             result.expanded = try await request(0x01, 0x37, HuaweiTLV().with(0x01), label: "Capacidades").tlv?.value(0x01) ?? []

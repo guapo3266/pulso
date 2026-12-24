@@ -76,6 +76,13 @@ private struct Overview: Equatable {
     func day(_ date: Date, _ today: Date) -> Date? { date < today ? date : nil }
 
     static func load(today: Date, from store: HistoryStore) async -> Overview {
+        let recent = await week(endingOn: today, from: store)
+        // After a while without the band, the last there was
+        guard recent.isEmpty, let last = await store.lastDay(), last < today else { return recent }
+        return await week(endingOn: last, from: store)
+    }
+
+    private static func week(endingOn today: Date, from store: HistoryStore) async -> Overview {
         let calendar = Calendar.current
         guard let start = calendar.date(byAdding: .day, value: -6, to: today),
               let end = calendar.date(byAdding: .day, value: 1, to: today) else { return Overview() }
@@ -173,6 +180,7 @@ private struct BandStatus: ToolbarContent {
     private var icon: (name: String, label: String)? {
         switch link.state {
         case .ready:
+            if link.syncProblem != nil || link.accountRejected { return ("exclamationmark.applewatch", "Problema con la pulsera") }
             guard let battery = link.battery, battery <= 15 else { return nil }
             return ("battery.25percent", "Batería de la pulsera, \(battery) por ciento")
         case .released: return ("applewatch.slash", "Pulsera en Huawei Health")
@@ -207,6 +215,7 @@ private struct EmptyHistory: View {
         VStack(spacing: 36) {
             BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
             if link.state == .ready {
+                BandProblem()
                 Button("Sincronizar", systemImage: "arrow.triangle.2.circlepath") { link.sync() }
                     .mainAction()
                     .disabled(link.isSyncing)

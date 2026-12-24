@@ -47,16 +47,27 @@ struct HistoryFiles {
     // Of each kind. A sleep file is about 2 KB.
     static let rawFilesKept = 200
 
+    private var raw: URL { folder.appending(path: "crudos") }
+
+    private func ending(_ name: String) -> String { "-\(name.replacingOccurrences(of: ".bin", with: "")).bin" }
+
+    private func rawFiles(_ name: String) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: raw.path).filter { $0.hasSuffix(ending(name)) }.sorted()
+    }
+
+    func lastRaw(_ name: String) -> [UInt8]? {
+        guard let last = try? rawFiles(name).last, let data = try? Data(contentsOf: raw.appending(path: last)) else { return nil }
+        return [UInt8](data)
+    }
+
     func keepRaw(_ bytes: [UInt8], name: String, at date: Date) throws {
-        let raw = folder.appending(path: "crudos")
         try FileManager.default.createDirectory(at: raw, withIntermediateDirectories: true)
         let stamp = String(format: "%011d", Int(date.timeIntervalSince1970))
-        let ending = "-\(name.replacingOccurrences(of: ".bin", with: "")).bin"
-        let kept = try FileManager.default.contentsOfDirectory(atPath: raw.path).filter { $0.hasSuffix(ending) }.sorted()
+        let kept = try rawFiles(name)
         let data = Data(bytes)
         // Readings overlap: often it is the same file again
         if let last = kept.last, (try? Data(contentsOf: raw.appending(path: last))) == data { return }
-        try data.write(to: raw.appending(path: stamp + ending), options: Self.options)
+        try data.write(to: raw.appending(path: stamp + ending(name)), options: Self.options)
         for old in kept.dropLast(Self.rawFilesKept - 1) { try? FileManager.default.removeItem(at: raw.appending(path: old)) }
     }
 

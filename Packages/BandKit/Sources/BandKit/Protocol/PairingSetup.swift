@@ -83,6 +83,8 @@ struct SetupResult {
     var capabilities: BandCapabilities?
     // Steps the band refused or did not answer
     var failed: [String] = []
+    // Of those, the ones it refused
+    var refused: [String] = []
 
     static let account = "Cuenta"
     static let time = "Hora"
@@ -103,10 +105,11 @@ extension HuaweiSession {
         func step<T>(_ name: String, _ work: () async throws -> T) async throws -> T? {
             do {
                 return try await work()
-            } catch HuaweiSessionError.disconnected {
+            } catch HuaweiSessionError.disconnected, HuaweiSessionError.notPaired {
                 throw HuaweiSessionError.disconnected
             } catch {
                 result.failed.append(name)
+                if case HuaweiAuthError.watchError = error { result.refused.append(name) }
                 log(.error, "\(name): \(error)")
                 return nil
             }

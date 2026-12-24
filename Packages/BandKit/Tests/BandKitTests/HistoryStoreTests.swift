@@ -276,6 +276,22 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(samples, [first, second])
     }
 
+    // The file of the 23rd in UTC reaches into the 24th where the day begins earlier
+    func testTheFirstAndLastDayOfTheHistory() async throws {
+        let store = HistoryStore(folder: scratchFolder())
+        let none = await store.lastDay()
+        XCTAssertNil(none)
+        try await store.add([night(.sequence, "2026-12-20T23:10:00Z", "2026-12-21T06:50:00Z"), night(.sequence, "2026-12-22T23:10:00Z", "2026-12-23T06:50:00Z")])
+        for hours in [-6, 0, 9] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(secondsFromGMT: hours * 3600)!
+            let last = await store.lastDay(calendar: calendar)
+            XCTAssertEqual(last.map { calendar.component(.day, from: $0) }, hours > 0 ? 24 : 23, "\(hours)")
+        }
+        let first = await store.firstDay()
+        XCTAssertEqual(first, date("2026-12-21T00:00:00Z"))
+    }
+
     func testOnlyTheNewestRawFilesOfEachKindAreKept() async throws {
         let folder = scratchFolder()
         let store = HistoryStore(folder: folder)

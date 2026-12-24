@@ -113,6 +113,7 @@ struct MetricHistory: Equatable {
             points = hours(stress, \.date).compactMap { hour in
                 hour.items.map(\.score).average.map { Point(time: hour.hour, value: $0) }
             }
+            total = day?.averageStress
             latest = stress.last?.score
         case .hrv:
             break
@@ -134,7 +135,7 @@ struct MetricHistory: Equatable {
         switch metric {
         case .steps:
             total = points.isEmpty ? nil : points.reduce(0) { $0 + $1.value }
-            metres = points.compactMap(\.metres).isEmpty ? nil : points.reduce(0) { $0 + ($1.metres ?? 0) }
+            metres = points.compactMap(\.metres).average
         case .heartRate: resting = points.compactMap(\.resting).average
         case .hrv: usual = days.last { $0.night?.hrvBaseline != nil }?.night?.hrvBaseline
         case .oxygen, .stress: break
@@ -168,6 +169,7 @@ extension MetricHistory {
         }
         let value: Int? = switch metric {
         case .steps: range == .day ? total : points.map(\.value).average
+        case .stress where range == .day: total
         case .hrv, .stress: points.map(\.value).average
         case .heartRate, .oxygen: nil
         }

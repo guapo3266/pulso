@@ -25,9 +25,9 @@ struct LiveHeartRateView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
-            if phase == .active { start() }
+        .onAppear { if phase == .active { start() } }
+        .onChange(of: link.state == .ready && link.isMeasuring, initial: true) { _, isLive in
+            UIApplication.shared.isIdleTimerDisabled = isLive
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false

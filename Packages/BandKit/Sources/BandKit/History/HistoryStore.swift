@@ -61,6 +61,8 @@ actor HistoryStore {
 
     func keepRaw(_ bytes: [UInt8], name: String, at date: Date) throws { try files.keepRaw(bytes, name: name, at: date) }
 
+    func lastRaw(_ name: String) -> [UInt8]? { files.lastRaw(name) }
+
     // MARK: - Reading
 
     func samples(in interval: DateInterval) -> [MinuteSample] {
@@ -96,10 +98,18 @@ actor HistoryStore {
     }
 
     // The day the history begins, so going back ends there
-    func firstDay() -> Date? {
-        let names = try? FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "dias").path)
-        return names?.min().flatMap { try? Date(String($0.prefix(10)), strategy: .iso8601.year().month().day()) }
+    func firstDay() -> Date? { dayNames.min().flatMap(Self.date) }
+
+    // The local day of the last thing in it. The files are days in UTC.
+    func lastDay(calendar: Calendar = .current) -> Date? {
+        dayNames.max().flatMap(Self.date).map { calendar.startOfDay(for: $0.addingTimeInterval(86399)) }
     }
+
+    private var dayNames: [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "dias").path)) ?? []
+    }
+
+    private static func date(_ name: String) -> Date? { try? Date(String(name.prefix(10)), strategy: .iso8601.year().month().day()) }
 
     // MARK: - Files
 

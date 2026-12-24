@@ -268,6 +268,8 @@ final class HuaweiSession {
     func request(_ serviceId: UInt8, _ commandId: UInt8, _ tlv: HuaweiTLV, label: String, encrypted: Bool = true,
                  timeout: Double = 10, quiet: Bool = false,
                  matching: @escaping (HuaweiPacket) -> Bool = { _ in true }) async throws -> HuaweiPacket {
+        // What is left of a command whose connection went must not speak on the next one
+        guard !Task.isCancelled else { throw HuaweiSessionError.disconnected }
         let frames = try frames(serviceId, commandId, tlv, encrypted: encrypted)
         if !quiet {
             log(.sent, "→ " + name(serviceId, commandId) + " \(label): " + tlv.description + (frames.count > 1 ? " en \(frames.count) partes" : ""))
