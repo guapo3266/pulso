@@ -39,15 +39,16 @@ drawn() { # picture
 BLANK=""
 shot() { # name, screen
   xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "(es)" -AppleLocale es_ES > /dev/null
-  TRY=1
-  while xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1; ! drawn "$OUT/$1.png"; do
+  # Good twice in a row: the first may still be the screen of before, and things move on their way in
+  TRY=0
+  GOOD=0
+  while [ $GOOD -lt 2 ]; do
     if [ $TRY -ge 40 ]; then BLANK="$BLANK $1"; return 0; fi
     TRY=$((TRY + 1))
-    sleep 1
+    sleep $((GOOD + 1))
+    xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
+    if drawn "$OUT/$1.png"; then GOOD=$((GOOD + 1)); else GOOD=0; fi
   done
-  sleep 2 # for what moves on its way in
-  xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
-  drawn "$OUT/$1.png" || BLANK="$BLANK $1" # it closed by itself
   echo "$1: $TRY"
 }
 

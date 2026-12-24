@@ -54,6 +54,8 @@ final class WeatherFeed {
     func demo(_ forecast: Forecast?) {
         self.forecast = forecast
         isOn = forecast != nil
+        // A fresh one: nothing to look for
+        sentAt = Date()
     }
 #endif
 
