@@ -396,8 +396,11 @@ final class FakeBand {
             guard let period = tags.inside(0x81) else { return complaints.append("no period") }
             let wanted = workouts.indices.filter { isWanted(workouts[$0].start, period) }
             guard wanted.count <= listsWorkouts else { return send(0x17, 0x07, Wire.tlv([0x7F: Wire.be(0x186AA, 4)])) }
-            let list = wanted.reduce(Wire.tlv([0x02: Wire.be(wanted.count, 2)])) { list, i in
-                list + Wire.tlv([0x85: Wire.tlv([0x06: Wire.be(i + 1, 2), 0x07: Wire.be(workouts[i].packets.count, 2), 0x08: Wire.be(workouts[i].paces.count, 2)])])
+            // With none there is still an entry, a blank one: a real Band 10 answers 36 bytes
+            let entries = wanted.isEmpty ? [(0, 0, 0)] : wanted.map { ($0 + 1, workouts[$0].packets.count, workouts[$0].paces.count) }
+            let list = entries.reduce(Wire.tlv([0x02: Wire.be(wanted.count, 2)])) { list, entry in
+                list + Wire.tlv([0x85: Wire.tlv([0x06: Wire.be(entry.0, 2), 0x07: Wire.be(entry.1, 2), 0x08: Wire.be(entry.2, 2),
+                                                 0x09: [0, 0], 0x0C: [0, 0], 0x0D: [0, 0], 0x0E: [0], 0x0F: [0]])])
             }
             send(0x17, 0x07, Wire.tlv([0x81: list]))
         case (0x17, 0x08), (0x17, 0x0A), (0x17, 0x0C):

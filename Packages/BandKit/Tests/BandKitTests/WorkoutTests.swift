@@ -117,10 +117,24 @@ final class WorkoutTests: XCTestCase {
 
     func testNoWorkouts() async throws {
         let store = HistoryStore(folder: scratchFolder())
-        let report = try await sync(try await band([]), store)
+        let band = try await band([])
+        let report = try await sync(band, store)
         XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(band.messages(0x17, 0x07).count, 1)
+        XCTAssertEqual(band.messages(0x17, 0x08).count, 0)
         let marks = await store.marks()
         XCTAssertEqual(marks.workouts, now)
+    }
+
+    func testTheListHasToBeWhole() throws {
+        func list(_ count: Int, _ numbers: [Int]) throws -> [Workouts.Entry]? {
+            let entries = numbers.reduce(Wire.tlv([0x02: Wire.be(count, 2)])) { $0 + Wire.tlv([0x85: Wire.tlv([0x06: Wire.be($1, 2), 0x07: Wire.be(1, 2)])]) }
+            return Workouts.list(try HuaweiTLV.parse(Wire.tlv([0x81: entries])))
+        }
+        XCTAssertEqual(try list(2, [8, 7])?.map(\.number), [7, 8])
+        XCTAssertNil(try list(2, [7]))
+        XCTAssertEqual(try list(0, [0]), [])
+        XCTAssertEqual(try list(0, []), [])
     }
 
     func testTheBetterOfTwoIsKept() async throws {
