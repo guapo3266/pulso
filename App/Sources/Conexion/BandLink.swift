@@ -56,8 +56,14 @@ final class BandLink: NSObject {
 
     // Called when a sync brought something new
     @ObservationIgnored var onHistoryChange: () -> Void = {}
-    // The band is connected and read. True when it was paired again: what was chosen here may no longer be in it.
-    @ObservationIgnored var onReady: (Bool) -> Void = { _ in }
+    // The band is connected. True when it was paired again: what was chosen here may no longer be in it.
+    @ObservationIgnored var onConnect: (Bool) -> Void = { _ in }
+    // It was read, and is free for something else
+    @ObservationIgnored var onIdle: () -> Void = {}
+    // Last chance to tell it something. True when something was told.
+    @ObservationIgnored var onRelease: () -> Bool = { false }
+    // What is saved can be read, if it could not before
+    @ObservationIgnored var onUnlock: () -> Void = {}
     // The band looks for the phone, or no longer does
     @ObservationIgnored var onFindPhone: (Bool) -> Void = { _ in }
     @ObservationIgnored var onWeatherWanted: () -> Void = {}
@@ -233,6 +239,7 @@ final class BandLink: NSObject {
 
     // iOS may have opened the app before the first unlock after a restart, with nothing readable yet
     @objc private func unlocked() {
+        onUnlock()
         if !hasPaired, defaults.bool(forKey: Key.paired) {
             load()
             connect(.launch)
@@ -376,13 +383,14 @@ final class BandLink: NSObject {
         note(.info, "Pulsera liberada")
         let wasMeasuring = isMeasuring
         if wasMeasuring { stopHeartRate() }
+        let hasLastWord = onRelease()
         state = .released
         saveLog()
-        guard wasMeasuring else { return cut() }
+        guard wasMeasuring || hasLastWord else { return cut() }
         Task {
-            // Leaves time for the live heart rate to be closed
+            // Leaves time for what was said to get there
             try? await Task.sleep(for: .milliseconds(200))
-            session.stopHeartRateForGood()
+            if wasMeasuring { session.stopHeartRateForGood() }
             try? await Task.sleep(for: .milliseconds(200))
             guard policy.isReleased else { return }
             cut()
@@ -522,6 +530,7 @@ final class BandLink: NSObject {
             hasPaired = true
             failedPairings = 0
             state = .ready
+            onConnect(!hasKey)
             note(.success, setup.failed.isEmpty ? "Lista" : "Lista, sin: " + setup.failed.joined(separator: ", "))
             keepAlive()
             // At the edge of its range the band comes and goes: not everything again every time
@@ -529,7 +538,7 @@ final class BandLink: NSObject {
             if isFirst || hasOffer || syncProblem != nil || isSyncOld || (isVisible && isUnfinished) {
                 try await readHistory(filesEvery: isFirst || hasOffer || isVisible ? 0 : 7200)
             }
-            onReady(!hasKey)
+            onIdle()
         }, failed: { [self] in pairingFailed($0) })
     }
 
@@ -706,7 +715,11 @@ final class BandLink: NSObject {
     func sync() {
         guard state == .ready, !isSyncing else { return }
         // Set here and not when the reading begins, for syncAndWait
-        if commands.run("Sincronizar", { [self] in try await readHistory() }, failed: { [self] in note(.error, "\($0)") }) { isSyncing = true }
+        let isStarted = commands.run("Sincronizar", { [self] in
+            try await readHistory()
+            onIdle()
+        }, failed: { [self] in note(.error, "\($0)") })
+        if isStarted { isSyncing = true }
     }
 
     // For pull to refresh: comes back when the reading ends

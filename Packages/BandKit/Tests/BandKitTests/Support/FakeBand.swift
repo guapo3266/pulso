@@ -114,6 +114,7 @@ final class FakeBand {
     var alarms: [[UInt8]] = []
     // When the weather it was last told is from
     private(set) var weatherTime: Int?
+    var refusesSun = false
 
     // MARK: - What a test can look at
 
@@ -223,7 +224,7 @@ final class FakeBand {
             return
         }
         let mayBePlain = service == 0x01 && [0x01, 0x28, 0x2C, 0x33].contains(command)
-            || message.id == [0x2C, 0x04] && files.contains { $0.isPlain }
+            || message.id == [0x2C, 0x04] && files.contains { $0.isPlain } || message.id == [0x0F, 0x04]
         guard isEncrypted != mayBePlain else { return complaints.append(String(format: "%02X/%02X, encrypted: ", service, command) + "\(isEncrypted)") }
         if silent.contains(message.id) { return }
         if let code = refused[message.id] { return send(service, command, Wire.tlv([0x7F: Wire.be(code, 4)])) }
@@ -355,12 +356,14 @@ final class FakeBand {
             sendSuccess(message)
         case (0x0F, 0x08):
             // Each day has to be the time of the weather plus whole days (FINDINGS.md)
-            let days = (tags.inside(0x90)?.items ?? []).compactMap { Tags($0.value)?.number(0x12) }
+            let rows = (tags.inside(0x90)?.items ?? []).compactMap { Tags($0.value) }
+            let days = rows.compactMap { $0.number(0x12) }
             let isRight = weatherTime.map { start in days == days.indices.map { start + $0 * 86400 } } ?? false
+                && !(refusesSun && rows.contains { $0[0x16] != nil || $0[0x17] != nil })
             isRight ? sendSuccess(message) : send(0x0F, 0x08, Wire.tlv([0x7F: Wire.be(0x1C139, 4)]))
 
         // It does as it is told and says nothing
-        case (0x37, 0x01), (0x0B, 0x02): break
+        case (0x37, 0x01), (0x0B, 0x02), (0x0F, 0x04), (0x0F, 0x07): break
 
         case (0x2C, _): fileService(message)
         default: sendSuccess(message)

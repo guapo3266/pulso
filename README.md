@@ -1,11 +1,13 @@
 # Pulso
 
-La HUAWEI Band 10 en el iPhone, sin nube ni anuncios. Sustituye a Huawei Health para lo diario: pasos, pulso, sueño, oxígeno, HRV y estrés, leídos por Bluetooth y guardados solo en el teléfono.
+La HUAWEI Band 10 en el iPhone, sin nube ni anuncios. Sustituye a Huawei Health para lo diario: pasos, pulso, sueño, oxígeno, HRV y estrés, leídos por Bluetooth y guardados solo en el teléfono. También sus alarmas, sus ajustes, el clima y hacerla sonar cuando se pierde.
 
 - iOS 26. Hecha para la Band 10 (NOR-B29).
 - Se instala con SideStore, con esta fuente: `https://github.com/guapo3266/pulso/releases/latest/download/apps.json`
 - No hace falta restablecer la pulsera, pero sí el ID de la cuenta Huawei con la que se configuró.
 - **Liberar** deja la pulsera a Huawei Health hasta que la vuelvas a tomar.
+
+El clima es de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Al activarlo, ese servicio recibe tu ubicación aproximada; nada más sale del teléfono.
 
 No está hecha ni respaldada por Huawei. No es un producto sanitario.
 

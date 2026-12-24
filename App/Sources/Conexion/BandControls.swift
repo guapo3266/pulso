@@ -13,6 +13,8 @@ final class BandControls {
     private(set) var isCalled = false
     // The band did not take the last change
     var hasFailed = false
+    // Sheets over everything else: an alert has to come from them
+    var openSheets = 0
 
     let weather: WeatherFeed
 
@@ -22,19 +24,32 @@ final class BandControls {
     @ObservationIgnored private var callTask: Task<Void, Never>?
     @ObservationIgnored private var alarmTask: Task<Void, Never>?
     @ObservationIgnored private var lastChange: UUID?
+    @ObservationIgnored private var settingTask: Task<Void, Never>?
+    // The choices the band took, and its alarms as it last told them
+    @ObservationIgnored private var taken: [BandSetting: Bool] = [:]
+    @ObservationIgnored private var told: [BandAlarm]?
+    // It rings and could not be told to stop
+    @ObservationIgnored private var mustHush = false
 
-    private static let key = "bandSettings"
+    // `resend`: Huawei Health had the band and may have changed the settings
+    private enum Key { static let settings = "bandSettings", resend = "bandSettingsResend" }
 
     init(link: BandLink) {
         self.link = link
         weather = WeatherFeed(link: link)
-        if let data = UserDefaults.standard.data(forKey: Self.key), let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
-            choices = saved.reduce(into: [:]) { result, item in BandSetting(rawValue: item.key).map { result[$0] = item.value } }
+        load()
+        link.onUnlock = { [weak self] in
+            self?.load()
+            self?.weather.load()
         }
-        link.onReady = { [weak self] in self?.ready(isNew: $0) }
+        link.onConnect = { [weak self] in self?.connected(isNew: $0) }
+        link.onIdle = { [weak self] in
+            self?.resendSettings()
+            self?.weather.refresh()
+        }
+        link.onRelease = { [weak self] in self?.hush() ?? false }
         link.onFindPhone = { [weak self] in self?.call($0) }
-        // Not at every request: an answer it does not like would make it ask without end
-        link.onWeatherWanted = { [weak self] in self?.weather.refresh(ifOlderThan: 60) }
+        link.onWeatherWanted = { [weak self] in self?.weather.wanted() }
     }
 
 #if DEBUG
@@ -46,17 +61,28 @@ final class BandControls {
     }
 #endif
 
-    private func ready(isNew: Bool) {
-        findTask?.cancel()
-        isFinding = false
-        weather.refresh()
-        guard isNew, !choices.isEmpty else { return }
-        // Huawei Health had the band meanwhile and may have changed them
-        let chosen = choices.filter { link.capabilities?.supports($0.key) == true }
-        Task { for (setting, isOn) in chosen { try? await link.perform { try await $0.set(setting, isOn) } } }
+    // Before the first unlock after a restart there is nothing to read, and iOS may already have opened the app
+    private func load() {
+        guard taken.isEmpty, choices.isEmpty, let data = UserDefaults.standard.data(forKey: Key.settings),
+              let saved = try? JSONDecoder().decode([String: Bool].self, from: data) else { return }
+        taken = saved.reduce(into: [:]) { result, item in BandSetting(rawValue: item.key).map { result[$0] = item.value } }
+        choices = taken
     }
 
-    func appBecameActive() { weather.refresh() }
+    // At once, before anything is read
+    private func connected(isNew: Bool) {
+        if isFinding || mustHush { find(false) }
+        guard isNew else { return }
+        UserDefaults.standard.set(true, forKey: Key.resend)
+        alarms = nil
+        told = nil
+    }
+
+    func appBecameActive() {
+        weather.refresh()
+        // One may have rung or been changed on the band meanwhile
+        if alarms != nil { Task { await loadAlarms() } }
+    }
 
     func appWentToBackground() {
         // Nobody would be left to stop it
@@ -66,53 +92,106 @@ final class BandControls {
     // MARK: - Settings
 
     func choose(_ setting: BandSetting, _ isOn: Bool) {
-        let before = choices[setting]
-        guard isOn != before else { return }
+        guard isOn != choices[setting] else { return }
         choices[setting] = isOn
-        Task {
+        afterTheOtherSettings { [self] in
             do {
                 try await link.perform { try await $0.set(setting, isOn) }
-                let saved = choices.reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }
-                UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.key)
+                taken[setting] = isOn
+                let saved = taken.reduce(into: [:]) { $0[$1.key.rawValue] = $1.value }
+                UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Key.settings)
             } catch {
-                if choices[setting] == isOn { choices[setting] = before }
+                // Unless it was changed again meanwhile
+                if choices[setting] == isOn { choices[setting] = taken[setting] }
                 hasFailed = true
             }
         }
     }
 
+    // Until the band has taken them all
+    private func resendSettings() {
+        guard link.state == .ready, let can = link.capabilities, UserDefaults.standard.bool(forKey: Key.resend) else { return }
+        afterTheOtherSettings { [self] in
+            for setting in can.settings {
+                guard let isOn = taken[setting] else { continue }
+                do { try await link.perform { try await $0.set(setting, isOn) } } catch { return }
+            }
+            UserDefaults.standard.removeObject(forKey: Key.resend)
+        }
+    }
+
+    // One by one, or the answers could be taken for each other's
+    private func afterTheOtherSettings(_ work: @escaping () async -> Void) {
+        let previous = settingTask
+        settingTask = Task {
+            await previous?.value
+            await work()
+        }
+    }
+
     // MARK: - Alarms
+
+    private struct ChangedOnTheBand: Error {}
 
     var nextAlarm: Date? { alarms?.compactMap { $0.next(after: Date()) }.min() }
 
     func loadAlarms() async {
         guard link.capabilities?.hasAlarms == true, alarmTask == nil,
               let read = try? await link.perform({ try await $0.alarms() }), alarmTask == nil else { return }
-        alarms = read.byTime
+        show(read)
+    }
+
+    private func show(_ read: [BandAlarm]) {
+        told = read.byTime
+        alarms = told
     }
 
     func add(_ alarm: BandAlarm) {
         change { list in
-            guard let place = list.freePlace else { return }
+            guard let place = list.freePlace else { throw ChangedOnTheBand() }
             var new = alarm
             new.id = place
             list.append(new)
         }
     }
 
-    func update(_ alarm: BandAlarm) {
+    func update(_ alarm: BandAlarm, to new: BandAlarm) {
         change { list in
-            if let i = list.firstIndex(where: { $0.id == alarm.id }) { list[i] = alarm }
+            let i = try Self.place(of: alarm, in: list)
+            list[i] = new
         }
     }
 
-    func remove(_ alarm: BandAlarm) { change { $0.removeAll { $0.id == alarm.id } } }
+    func turn(_ alarm: BandAlarm, _ isOn: Bool) {
+        change { list in
+            let i = try Self.place(of: alarm, in: list)
+            list[i].isOn = isOn
+        }
+    }
+
+    func remove(_ alarm: BandAlarm) {
+        change { list in
+            let i = try Self.place(of: alarm, in: list)
+            list.remove(at: i)
+        }
+    }
+
+    // The same alarm the person saw, and not another that has its number now. One that has rung turns itself off, and the
+    // band names the ones without a name.
+    private static func place(of alarm: BandAlarm, in list: [BandAlarm]) throws -> Int {
+        let place = list.firstIndex { there in
+            (there.id, there.hour, there.minute, there.days) == (alarm.id, alarm.hour, alarm.minute, alarm.days)
+                && (there.name == alarm.name || !there.hasOwnName && !alarm.hasOwnName)
+        }
+        guard let place else { throw ChangedOnTheBand() }
+        return place
+    }
 
     // The whole list is written, so the band's own comes first: an alarm may have been changed on its screen
-    private func change(_ edit: @escaping (inout [BandAlarm]) -> Void) {
+    private func change(_ edit: @escaping (inout [BandAlarm]) throws -> Void) {
         let previous = alarmTask
         var shown = alarms ?? []
-        edit(&shown)
+        try? edit(&shown)
         alarms = shown.byTime
         let id = UUID()
         lastChange = id
@@ -121,14 +200,19 @@ final class BandControls {
             do {
                 let saved = try await link.perform { session in
                     var list = try await session.alarms()
-                    edit(&list)
+                    try edit(&list)
                     try await session.set(list)
-                    return try await session.alarms()
+                    // It has them now, whether or not it tells
+                    return (try? await session.alarms()) ?? list
                 }
-                if lastChange == id { alarms = saved.byTime }
+                told = saved.byTime
+                if lastChange == id { alarms = told }
             } catch {
                 hasFailed = true
-                if lastChange == id, let read = try? await link.perform({ try await $0.alarms() }) { alarms = read.byTime }
+                if lastChange == id {
+                    alarms = told
+                    if let read = try? await link.perform({ try await $0.alarms() }), lastChange == id { show(read) }
+                }
             }
             if lastChange == id { alarmTask = nil }
         }
@@ -139,6 +223,8 @@ final class BandControls {
     func find(_ isOn: Bool) {
         findTask?.cancel()
         isFinding = isOn
+        // Out of reach it goes on ringing: it is told as soon as it is back
+        mustHush = !isOn && link.state != .ready
         link.tell { $0.findBand(isOn) }
         guard isOn else { return }
         findTask = Task { [weak self] in
@@ -146,6 +232,13 @@ final class BandControls {
             guard !Task.isCancelled else { return }
             self?.find(false)
         }
+    }
+
+    // The last thing said before the band is left to Huawei Health. True when there was something to say.
+    private func hush() -> Bool {
+        guard isFinding else { return false }
+        find(false)
+        return true
     }
 
     private func call(_ isOn: Bool) {

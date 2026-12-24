@@ -65,11 +65,7 @@ struct AlarmsView: View {
                 .opacity(alarm.isOn ? 1 : 0.45)
             }
             .buttonStyle(.plain)
-            Toggle(alarm.time.formatted(date: .omitted, time: .shortened), isOn: Binding { alarm.isOn } set: { isOn in
-                var changed = alarm
-                changed.isOn = isOn
-                controls.update(changed)
-            })
+            Toggle(alarm.time.formatted(date: .omitted, time: .shortened), isOn: Binding { alarm.isOn } set: { controls.turn(alarm, $0) })
             .labelsHidden()
         }
         .padding(.vertical, 4)
@@ -111,10 +107,11 @@ struct AlarmEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var alarm: BandAlarm
 
-    private let isNew: Bool
+    private let original: BandAlarm
+    private var isNew: Bool { original.id == BandAlarm.new.id }
 
     init(alarm: BandAlarm) {
-        isNew = alarm.id == BandAlarm.new.id
+        original = alarm
         var shown = alarm
         if !alarm.hasOwnName { shown.name = "" }
         _alarm = State(initialValue: shown)
@@ -137,7 +134,7 @@ struct AlarmEditor: View {
                 }
                 if !isNew {
                     Button("Eliminar alarma", role: .destructive) {
-                        controls.remove(alarm)
+                        controls.remove(original)
                         dismiss()
                     }
                     .frame(maxWidth: .infinity)
@@ -149,13 +146,14 @@ struct AlarmEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar", systemImage: "checkmark") {
                         alarm.isOn = true
-                        if isNew { controls.add(alarm) } else { controls.update(alarm) }
+                        if isNew { controls.add(alarm) } else { controls.update(original, to: alarm) }
                         dismiss()
                     }
                 }
             }
         }
         .presentationDetents([.large])
+        .modifier(CallAlert(isSheet: true))
     }
 
     private func day(_ day: Weekday) -> some View {
