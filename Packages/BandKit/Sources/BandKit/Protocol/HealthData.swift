@@ -103,16 +103,22 @@ extension HuaweiSession {
     private func records(count countCommand: UInt8, data dataCommand: UInt8, label: String, from start: Date, to end: Date,
                          progress: (Double) -> Void, each: (HuaweiTLV) async throws -> Void) async throws {
         let response = try await request(HealthData.serviceId, countCommand, HealthData.countRequest(from: start, to: end), label: label)
-        let count = response.tlv.map(HealthData.count) ?? 0
+        // Without a count it is a refusal, not an empty answer
+        guard let count = response.tlv?.nested(0x81)?.int(0x02) else {
+            throw HuaweiAuthError.watchError(String(format: "%@ (0x%X)", label, response.resultCode ?? 0))
+        }
+        var refused = 0
         for index in 0..<count {
             let record = try await request(HealthData.serviceId, dataCommand, HealthData.recordRequest(index), label: label, quiet: true) {
                 // A late answer to an earlier question must not pass for this one
                 $0.resultCode != nil || ($0.tlv.flatMap(HealthData.index) ?? index) == index
             }
-            if let tlv = record.tlv, tlv.value(0x81) != nil { try await each(tlv) }
+            // One that always fails must not keep the ones after it from being read
+            if let tlv = record.tlv, tlv.value(0x81) != nil { try await each(tlv) } else { refused += 1 }
             progress(Double(index + 1) / Double(count))
         }
         log(.info, "\(label): \(count) paquetes")
+        if refused > 0 { throw HuaweiAuthError.watchError("\(label): \(refused) de \(count) paquetes sin datos") }
     }
 
     func samples(from start: Date, to end: Date, progress: (Double) -> Void = { _ in }, each: ([MinuteSample]) async throws -> Void) async throws {

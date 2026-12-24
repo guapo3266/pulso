@@ -168,6 +168,29 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(marks, SyncMarks())
     }
 
+    func testWhatTheBandDidNotHandOverIsAskedForAgain() async throws {
+        let refusals: [[[UInt8]: Int]] = [[[0x07, 0x0A]: 0x186A4], [[0x07, 0x0B]: 0x186A4]]
+        for refused in refusals {
+            let band = try await bandWithADay()
+            band.refused = refused
+            let store = HistoryStore(folder: scratchFolder())
+            let report = try await sync(band, store)
+            XCTAssertEqual(report.failed, ["Actividad"])
+            let marks = await store.marks()
+            XCTAssertNil(marks.activity)
+        }
+
+        let band = try await bandWithADay(timeScale: 0.02)
+        band.minutes = [:]
+        band.files = [.sleep(night, start: .success)]
+        let store = HistoryStore(folder: scratchFolder())
+        let report = try await sync(band, store)
+        XCTAssertTrue(report.isComplete)
+        let marks = await store.marks()
+        XCTAssertNil(marks.activity)
+        XCTAssertNil(marks.sleep)
+    }
+
     func testNothingNewErasesNothing() async throws {
         let band = try await bandWithADay()
         let folder = scratchFolder()

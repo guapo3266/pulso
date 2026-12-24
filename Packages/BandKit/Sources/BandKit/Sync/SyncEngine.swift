@@ -39,19 +39,23 @@ struct SyncEngine {
             try await store.set(try await session.dayTotals(), at: now)
         }
         try await part("Actividad") {
+            var isEmpty = true
             try await session.samples(from: since(marks.activity, now: now, overlap: 1800), to: now, progress: progress) {
                 try await store.add($0)
+                if !$0.isEmpty { isEmpty = false }
             }
+            // A busy band may answer that it has nothing (FINDINGS.md): ask for the same again next time
+            guard !isEmpty else { return }
             marks.activity = now
             try await store.set(marks)
         }
         if capabilities.supports(0x20, 0x09) {
             try await part("Estrés") {
-                try await file(.stress, since: since(marks.stress, now: now, overlap: 6 * 3600), now: now) { bytes in
+                guard try await file(.stress, since: since(marks.stress, now: now, overlap: 6 * 3600), now: now, read: { bytes in
                     let readings = StressFile.parse(bytes)
                     try await store.add(readings)
                     return readings.count
-                }
+                }) else { return }
                 marks.stress = now
                 try await store.set(marks)
             }
@@ -60,11 +64,11 @@ struct SyncEngine {
             try await part("Sueño") {
                 let start = since(marks.sleep, now: now, overlap: 36 * 3600)
                 if capabilities.has(BandCapabilities.Bit.sequenceSleep) {
-                    try await file(.sleep, since: start, now: now) { bytes in
+                    guard try await file(.sleep, since: start, now: now, read: { bytes in
                         let nights = SleepSequence.parse(bytes)
                         try await store.add(nights)
                         return nights.count
-                    }
+                    }) else { return }
                 } else {
                     try await store.add(SleepSession.sessions(from: try await session.sleepPieces(from: start, to: now)))
                 }
@@ -82,9 +86,18 @@ struct SyncEngine {
     }
 
     // The bytes are stored before anyone tries to understand them: the band may not hand the file out twice
-    private func file(_ kind: FileDownload.Kind, since start: Date, now: Date, read: ([UInt8]) async throws -> Int) async throws {
-        guard let bytes = try await session.download(kind, from: start, to: now, keep: { try await store.keepRaw($0, name: kind.name, at: now) }) else { return }
+    // False when the band never offered it, so the same period has to be asked for again
+    private func file(_ kind: FileDownload.Kind, since start: Date, now: Date, read: ([UInt8]) async throws -> Int) async throws -> Bool {
+        let downloaded: [UInt8]?
+        do {
+            downloaded = try await session.download(kind, from: start, to: now, keep: { try await store.keepRaw($0, name: kind.name, at: now) })
+        } catch is FileDownload.NotOffered {
+            session.log(.info, "\(kind.name): la pulsera no lo ofreció")
+            return false
+        }
+        guard let bytes = downloaded else { return true }
         let count = try await read(bytes)
         session.log(count > 0 ? .success : .error, "\(kind.name): \(count) registros")
+        return true
     }
 }

@@ -97,11 +97,13 @@ final class FileDownloadTests: XCTestCase {
         }
     }
 
-    func testAnOfferThatNeverComesIsNothing() async throws {
+    func testAnOfferThatNeverComesIsNotNothingNew() async throws {
         let band = try await makePairedBand(timeScale: 0.02)
         band.files = [.sleep(night, start: .success)]
-        let data = try await download(band)
-        XCTAssertNil(data)
+        do {
+            _ = try await download(band)
+            XCTFail("No offer, no file")
+        } catch is FileDownload.NotOffered {}
         XCTAssertEqual(band.received.map(\.id), [[0x2C, 0x01]])
     }
 

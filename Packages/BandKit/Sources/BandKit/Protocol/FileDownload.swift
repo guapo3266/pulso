@@ -17,6 +17,9 @@ enum FileDownload {
     // The band has nothing newer than what it already handed out
     static let nothingNew = 0x23281
 
+    // The band said yes and never offered the file: there may be something to read, so it is not "nothing new"
+    struct NotOffered: Error {}
+
     struct Kind: Equatable {
         let name: String
         let type: UInt8
@@ -25,7 +28,7 @@ enum FileDownload {
         var patience: Double = 6
 
         static let sleep = Kind(name: "sequence_data", type: 0x16, dictionary: 700_013, patience: 45)
-        static let stress = Kind(name: "rrisqi_data.bin", type: 0x10)
+        static let stress = Kind(name: "rrisqi_data.bin", type: 0x10, patience: 15)
     }
 
     struct File: Equatable {
@@ -145,7 +148,7 @@ extension HuaweiSession {
             file = announced
         } else if code == HuaweiPacket.resultSuccess {
             // Only "success": the band is preparing the file and will offer it
-            guard let offer = try await fileOffers.next(timeout: kind.patience, where: { $0.file.type == kind.type }) else { return nil }
+            guard let offer = try await fileOffers.next(timeout: kind.patience, where: { $0.file.type == kind.type }) else { throw FileDownload.NotOffered() }
             send(FileDownload.serviceId, FileDownload.Command.offer, offer.acknowledgement())
             file = offer.file
         } else {
