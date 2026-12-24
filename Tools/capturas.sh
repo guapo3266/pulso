@@ -1,10 +1,9 @@
 #!/bin/sh
-# Screenshots of the app with made-up data (-demo), in one look: claro, oscuro or grande (large text, main screens only).
-#   sh Tools/capturas.sh Pulso.app output-folder claro
+# Screenshots of the app with made-up data (-demo): every screen in light and dark, the main ones with large text.
+#   sh Tools/capturas.sh Pulso.app output-folder
 set -e
 APP="$1"
 OUT="$2"
-LOOK="$3"
 ID=io.github.guapo3266.pulso
 mkdir -p "$OUT"
 
@@ -19,18 +18,15 @@ xcrun simctl privacy "$DEVICE" grant bluetooth-peripheral "$ID" 2>/dev/null || t
 
 shot() { # name, screen
   xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "(es)" -AppleLocale es_ES > /dev/null
-  sleep 4
+  sleep 3
   xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
 }
 
 SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-liberada emparejar emparejar-cuenta registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
-case "$LOOK" in
-  oscuro) xcrun simctl ui "$DEVICE" appearance dark ;;
-  *) xcrun simctl ui "$DEVICE" appearance light ;;
-esac
-if [ "$LOOK" = grande ]; then
-  xcrun simctl ui "$DEVICE" content_size accessibility-large
-  SCREENS="hoy sueno pulsera pasos emparejar-cuenta en-vivo"
-fi
-for SCREEN in $SCREENS; do shot "$SCREEN-$LOOK" "$SCREEN"; done
+for SCREEN in $SCREENS; do shot "$SCREEN-claro" "$SCREEN"; done
+xcrun simctl ui "$DEVICE" appearance dark
+for SCREEN in $SCREENS; do shot "$SCREEN-oscuro" "$SCREEN"; done
+xcrun simctl ui "$DEVICE" appearance light
+xcrun simctl ui "$DEVICE" content_size accessibility-large
+for SCREEN in hoy sueno pulsera pasos emparejar-cuenta en-vivo; do shot "$SCREEN-grande" "$SCREEN"; done
 ls "$OUT" | wc -l
