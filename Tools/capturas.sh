@@ -23,15 +23,17 @@ xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged 
 xcrun simctl install "$DEVICE" "$APP"
 for SERVICE in bluetooth-peripheral location; do xcrun simctl privacy "$DEVICE" grant $SERVICE "$ID" 2>/dev/null || true; done
 
+# Now and then the simulator cannot take one: that is for whoever asks to handle
+picture() { xcrun simctl io "$DEVICE" screenshot "$1" > /dev/null 2>&1; }
+
 # The middle of a picture, small enough to compare
 middle() { # picture, result
-  sips -c 1600 1000 "$1" --out middle.png > /dev/null 2>&1
-  sips -z 160 100 -s format bmp middle.png --out "$2" > /dev/null 2>&1
+  sips -c 1600 1000 "$1" --out middle.png > /dev/null 2>&1 && sips -z 160 100 -s format bmp middle.png --out "$2" > /dev/null 2>&1
 }
 
 # Whether it is the app and has drawn something. Before that there is the home screen, and then one flat color.
 drawn() { # picture
-  middle "$1" middle.bmp
+  middle "$1" middle.bmp || return 1
   ! cmp -s middle.bmp home.bmp && [ "$(od -An -v -tx4 -j 200 middle.bmp | tr -s ' ' '\n' | sort -u | wc -l)" -gt 8 ]
 }
 
@@ -46,8 +48,7 @@ shot() { # name, screen
     if [ $TRY -ge 40 ]; then BLANK="$BLANK $1"; return 0; fi
     TRY=$((TRY + 1))
     sleep $((GOOD + 1))
-    xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
-    if drawn "$OUT/$1.png"; then GOOD=$((GOOD + 1)); else GOOD=0; fi
+    if picture "$OUT/$1.png" && drawn "$OUT/$1.png"; then GOOD=$((GOOD + 1)); else GOOD=0; fi
   done
   echo "$1: $TRY"
 }
@@ -62,8 +63,8 @@ for LOOK in $LOOKS; do
   xcrun simctl ui "$DEVICE" content_size $SIZE
   xcrun simctl terminate "$DEVICE" "$ID" > /dev/null 2>&1 || true
   sleep 4
-  xcrun simctl io "$DEVICE" screenshot home.png > /dev/null 2>&1
-  middle home.png home.bmp
+  picture home.png || { sleep 2; picture home.png; } || true
+  middle home.png home.bmp || true
   for SCREEN in $SCREENS; do
     case "$LOOK $LARGE " in grande*" $SCREEN "*|claro*|oscuro*) shot "$SCREEN-$LOOK" "$SCREEN" ;; esac
   done
