@@ -12,7 +12,13 @@ on:
         description: Mac de las capturas
         type: choice
         default: macos-26
-        options: [macos-26, macos-15]
+        options: [macos-26, macos-15, macos-26-intel, macos-15-intel]
+      mac:
+        # The Intel ones have a queue of their own
+        description: Mac de las pruebas y la IPA
+        type: choice
+        default: macos-15
+        options: [macos-15, macos-15-intel, macos-26-intel]
       pantallas:
         description: Solo estas capturas, separadas por espacios
         type: string
@@ -30,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}-${{ inputs.publicar }}
+  group: ios-${{ github.ref }}-${{ inputs.publicar }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 env:
@@ -42,7 +48,7 @@ jobs:
   tests:
     name: Pruebas del núcleo
     if: ${{ !startsWith(github.ref_name, 'trabajo/pantallas') }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +73,7 @@ jobs:
         run: |
           if ! xcodebuild build -project Pulso.xcodeproj -scheme Pulso -configuration Debug \
               -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim.log 2>&1; then
+              ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim.log 2>&1; then
             grep -E "error:" sim.log | sort -u | head -n 100
             tail -n 30 sim.log
             exit 1
@@ -88,7 +94,7 @@ jobs:
   ipa:
     name: IPA sin firmar
     if: ${{ !startsWith(github.ref_name, 'trabajo/') }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
