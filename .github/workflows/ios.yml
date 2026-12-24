@@ -45,6 +45,24 @@ env:
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 
 jobs:
+  # The tag goes first. GitHub does not let a run tag a commit whose workflows are no longer main's (403), and main may
+  # change while this builds.
+  reservar:
+    name: Reservar la versión
+    if: inputs.publicar && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: v0.2.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          REFS="repos/$GITHUB_REPOSITORY/git"
+          gh api "$REFS/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent ||
+            [ "$(gh api "$REFS/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA" ]
+
   tests:
     name: Pruebas del núcleo
     if: ${{ !startsWith(github.ref_name, 'trabajo/pantallas') }}
@@ -139,7 +157,7 @@ jobs:
   # Apart from the build, so only this job can write to the repository
   publicar:
     name: Publicar para SideStore
-    needs: [tests, capturas, ipa]
+    needs: [reservar, tests, capturas, ipa]
     if: inputs.publicar && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -165,5 +183,5 @@ jobs:
           NEWEST=$( (gh release list --limit 100 --json tagName --jq '.[].tagName'; echo "$TAG") | grep '^v' | sort -V | tail -n 1)
           LATEST=false
           if [ "$NEWEST" = "$TAG" ]; then LATEST=true; fi
-          gh release create "$TAG" Pulso.ipa apps.json --target "$GITHUB_SHA" --title "Pulso ${TAG#v}" \
+          gh release create "$TAG" Pulso.ipa apps.json --verify-tag --title "Pulso ${TAG#v}" \
             --notes-file notes.md --latest="$LATEST"
