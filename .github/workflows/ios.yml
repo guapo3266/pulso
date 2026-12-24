@@ -17,8 +17,8 @@ on:
         # The Intel ones have a queue of their own
         description: Mac de las pruebas y la IPA
         type: choice
-        default: macos-15
-        options: [macos-15, macos-15-intel, macos-26-intel]
+        default: macos-26-intel
+        options: [macos-26-intel, macos-15-intel, macos-15]
       pantallas:
         description: Solo estas capturas, separadas por espacios
         type: string
@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}-${{ inputs.publicar }}-${{ inputs.mac }}
+  group: ios-${{ github.ref }}-${{ inputs.publicar }}-${{ inputs.mac }}-${{ inputs.pantallas }}
   cancel-in-progress: true
 
 env:
@@ -48,7 +48,7 @@ jobs:
   tests:
     name: Pruebas del núcleo
     if: ${{ !startsWith(github.ref_name, 'trabajo/pantallas') }}
-    runs-on: ${{ inputs.mac || 'macos-15' }}
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +103,7 @@ jobs:
   ipa:
     name: IPA sin firmar
     if: ${{ !startsWith(github.ref_name, 'trabajo/') }}
-    runs-on: ${{ inputs.mac || 'macos-15' }}
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
