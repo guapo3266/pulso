@@ -127,9 +127,10 @@ private struct WeatherRow: View {
     private var toggle: some View {
         Toggle(isOn: Binding { weather.isOn } set: { weather.turn($0) }) {
             HStack(spacing: 12) {
-                Image(systemName: weather.forecast?.sky.icon ?? "cloud.sun.fill")
-                    .symbolRenderingMode(.multicolor)
-                    .foregroundStyle(.gray)
+                let sky = weather.forecast?.sky ?? .cloudy
+                Image(systemName: sky.icon)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(sky.colors.0, sky.colors.1, sky.colors.2)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: iconWidth)
                 VStack(alignment: .leading, spacing: 2) {
@@ -151,6 +152,15 @@ private struct WeatherRow: View {
 }
 
 extension Sky {
+    // Of the cloud and what goes with it. The symbols' own cloud is white, and is lost on a white card.
+    var colors: (Color, Color, Color) {
+        switch self {
+        case .sunny: (.yellow, .yellow, .yellow)
+        case .cloudy, .unknown, .showers, .thunder: (.gray, .yellow, .cyan)
+        default: (.gray, .cyan, .cyan)
+        }
+    }
+
     var icon: String {
         switch self {
         case .sunny: "sun.max.fill"

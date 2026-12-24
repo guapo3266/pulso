@@ -57,7 +57,8 @@ struct BandSettingsView: View {
                     Text("—")
                     Image(systemName: "chevron.up.chevron.down").font(.footnote)
                 }
-                .foregroundStyle(.secondary)
+                // Not .secondary, which here would be that of the tint
+                .foregroundStyle(Color.secondary)
                 .frame(minWidth: 44, minHeight: 36, alignment: .trailing)
                 .contentShape(.rect)
             }
