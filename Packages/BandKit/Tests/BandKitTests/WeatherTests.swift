@@ -100,6 +100,28 @@ final class WeatherTests: XCTestCase {
         band.send(0x0F, 0x04, Wire.tlv([0x7F: Wire.be(0x186A0, 4)]))
         await band.settle()
         XCTAssertEqual(asked, 1)
+        XCTAssertEqual(band.messages(0x0F, 4).map { $0.tags.number(0x01) }, [0x186A0])
+        XCTAssertEqual(band.complaints, [])
+    }
+
+    func testTheHoursOfTheSunAreLeftOutWhenItRefusesThem() async throws {
+        let band = try await makePairedBand()
+        let capabilities = try await band.session.capabilities()
+        band.refusesSun = true
+        try await band.session.send(forecast(), capabilities: capabilities, fahrenheit: false)
+        let days = band.messages(0x0F, 8).map { ($0.tags.inside(0x90)?.items ?? []).compactMap { Tags($0.value)?.number(0x16) }.count }
+        XCTAssertEqual(days, [2, 0])
+    }
+
+    func testNotWanted() async throws {
+        let band = try await makePairedBand()
+        var capabilities = try await band.session.capabilities()
+        band.session.refuseWeather(capabilities)
+        XCTAssertEqual(band.messages(0x0F, 7).count, 0)
+        band.commands[0x0F]?.append(7)
+        capabilities = try await band.session.capabilities()
+        band.session.refuseWeather(capabilities)
+        XCTAssertEqual(band.messages(0x0F, 7).map { $0.tags[0x01] }, [[2]])
     }
 
     func testWind() {

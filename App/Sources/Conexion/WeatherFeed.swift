@@ -27,6 +27,8 @@ final class WeatherFeed {
     @ObservationIgnored private let locator = Locator()
     @ObservationIgnored private var place: Place?
     @ObservationIgnored private var sentAt: Date?
+    // Sent or not
+    @ObservationIgnored private var triedAt: Date?
     @ObservationIgnored private var task: Task<Void, Never>?
     // No cache: the address holds the place, and it would stay on the disk
     @ObservationIgnored private let web: URLSession = {
@@ -39,6 +41,10 @@ final class WeatherFeed {
 
     init(link: BandLink) {
         self.link = link
+        load()
+    }
+
+    func load() {
         isOn = UserDefaults.standard.bool(forKey: Key.isOn)
         place = UserDefaults.standard.data(forKey: Key.place).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
     }
@@ -56,6 +62,7 @@ final class WeatherFeed {
         guard !isOn else { return refresh(ifOlderThan: 0) }
         task?.cancel()
         task = nil
+        locator.cancel()
         forecast = nil
         problem = nil
         place = nil
@@ -63,8 +70,17 @@ final class WeatherFeed {
         UserDefaults.standard.removeObject(forKey: Key.place)
     }
 
+    // The band asks for it. Not at every request: without a connection, or with an answer it does not like, it could go on
+    // asking without end.
+    func wanted() {
+        guard isOn else { return link.tell { $0.refuseWeather(link.capabilities) } }
+        if Self.isPast(triedAt, 60) { refresh(ifOlderThan: 60) }
+    }
+
+    private static func isPast(_ date: Date?, _ age: TimeInterval) -> Bool { date.map { abs(Date().timeIntervalSince($0)) >= age } ?? true }
+
     func refresh(ifOlderThan age: TimeInterval = 1800) {
-        guard isOn, task == nil, sentAt.map({ abs(Date().timeIntervalSince($0)) >= age }) ?? true else { return }
+        guard isOn, task == nil, Self.isPast(sentAt, age) else { return }
         task = Task {
             let time = BackgroundTime("Clima")
             await push()
@@ -76,6 +92,7 @@ final class WeatherFeed {
     private func push() async {
         await updatePlace()
         guard !Task.isCancelled, let place, link.state == .ready, link.capabilities?.hasWeather == true else { return }
+        triedAt = Date()
         do {
             let (data, response) = try await web.data(from: OpenMeteo.url(latitude: place.latitude, longitude: place.longitude))
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -144,6 +161,8 @@ private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate
             if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() } else { manager.requestLocation() }
         }
     }
+
+    func cancel() { finish(nil) }
 
     private func finish(_ location: CLLocation?) {
         waiting?.resume(returning: location)

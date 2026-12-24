@@ -104,6 +104,31 @@ private struct WeatherRow: View {
 
     var body: some View {
         @Bindable var weather = weather
+        VStack(alignment: .leading, spacing: 8) {
+            toggle
+            if weather.isOn, let problem = weather.problem {
+                HStack {
+                    Text(problem).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("Reintentar") { weather.refresh(ifOlderThan: 0) }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .buttonStyle(.borderless)
+                .padding(.leading, iconWidth + 12)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 54)
+        .animation(.smooth, value: weather.forecast)
+        .animation(.smooth, value: weather.problem)
+        .alert("Pulso no puede ver tu ubicación", isPresented: $weather.isDenied) {
+            Button("Abrir Ajustes") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    private var toggle: some View {
         Toggle(isOn: Binding { weather.isOn } set: { weather.turn($0) }) {
             HStack(spacing: 12) {
                 Image(systemName: weather.forecast?.sky.icon ?? "cloud.sun.fill")
@@ -119,20 +144,10 @@ private struct WeatherRow: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .frame(minHeight: 54)
-        .animation(.smooth, value: weather.forecast)
-        .alert("Pulso no puede ver tu ubicación", isPresented: $weather.isDenied) {
-            Button("Abrir Ajustes") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
-            Button("Cancelar", role: .cancel) {}
-        }
     }
 
     private var now: String? {
-        guard weather.isOn else { return nil }
-        if let problem = weather.problem { return problem }
-        guard let forecast = weather.forecast else { return nil }
+        guard weather.isOn, let forecast = weather.forecast else { return nil }
         let degrees = Measurement(value: Double(forecast.temperature), unit: UnitTemperature.celsius)
             .formatted(.measurement(width: .narrow, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0))))
         return forecast.place.isEmpty ? degrees : degrees + " · " + forecast.place

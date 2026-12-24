@@ -32,7 +32,7 @@ struct BandView: View {
 
     private var band: some View {
         VStack(spacing: 24) {
-            BandDrawing(face: controls.isFinding ? .ringing : link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
+            BandDrawing(face: controls.isFinding && isReady ? .ringing : link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
             switch link.state {
             case .ready: ready
             case .connecting: searching

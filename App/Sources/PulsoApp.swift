@@ -57,9 +57,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var controls = controls
         content
-            .alert("Tu pulsera te busca", isPresented: Binding { controls.isCalled } set: { if !$0 { controls.found() } }) {
-                Button("Parar") { controls.found() }
-            }
+            .modifier(CallAlert(isSheet: false))
             .alert("La pulsera no guardó el cambio", isPresented: $controls.hasFailed) {}
             .onOpenURL { controls.faces.open($0) }
             .sheet(item: Binding { controls.faces.draft } set: { controls.faces.draft = $0 }) { FaceSheet(draft: $0) }
@@ -76,5 +74,20 @@ struct RootView: View {
         } else {
             PairingView()
         }
+    }
+}
+
+// The band is looking for the phone. Nothing can show an alert from under a sheet, so the sheets bring it themselves.
+struct CallAlert: ViewModifier {
+    let isSheet: Bool
+    @Environment(BandControls.self) private var controls
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Tu pulsera te busca", isPresented: Binding { controls.isCalled && (isSheet || controls.openSheets == 0) } set: { if !$0 { controls.found() } }) {
+                Button("Parar") { controls.found() }
+            }
+            .onAppear { if isSheet { controls.openSheets += 1 } }
+            .onDisappear { if isSheet { controls.openSheets -= 1 } }
     }
 }

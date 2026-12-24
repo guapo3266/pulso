@@ -10,6 +10,7 @@ enum BandWeather {
         static let request: UInt8 = 0x04
         static let unit: UInt8 = 0x05
         static let moreSupport: UInt8 = 0x06
+        static let problem: UInt8 = 0x07
         static let forecast: UInt8 = 0x08
         static let start: UInt8 = 0x09
         static let sunSupport: UInt8 = 0x0A
@@ -17,6 +18,8 @@ enum BandWeather {
 
     // In tag 7F of 0F/04: the band wants the weather
     static let wanted = 0x186AA
+    // What the phone says to anything else in it
+    static var heard: HuaweiTLV { HuaweiTLV().with(0x01, .bigEndian(UInt32(HuaweiPacket.resultSuccess))) }
 
     // What this band shows. Nothing else is sent.
     struct Support: Equatable {
@@ -143,8 +146,20 @@ extension HuaweiSession {
 
         try await command(service, BandWeather.Command.current, BandWeather.current(forecast, support, fahrenheit: fahrenheit), label: "Clima de ahora")
         if has(BandWeather.Command.forecast) {
-            try await command(service, BandWeather.Command.forecast, BandWeather.days(forecast, support), label: "Pronóstico")
+            do {
+                try await command(service, BandWeather.Command.forecast, BandWeather.days(forecast, support), label: "Pronóstico")
+            } catch HuaweiAuthError.watchError where support.sun {
+                // It is particular about the hours of the sun: rather without them than without a forecast
+                support.sun = false
+                try await command(service, BandWeather.Command.forecast, BandWeather.days(forecast, support), label: "Pronóstico sin sol")
+            }
         }
+    }
+
+    // The person does not want the weather there
+    func refuseWeather(_ capabilities: BandCapabilities?) {
+        guard capabilities?.supports(BandWeather.serviceId, BandWeather.Command.problem) == true else { return }
+        send(BandWeather.serviceId, BandWeather.Command.problem, HuaweiTLV().with(0x01, [0x02]))
     }
 
     // A step whose answer does not matter. Losing the connection does.
