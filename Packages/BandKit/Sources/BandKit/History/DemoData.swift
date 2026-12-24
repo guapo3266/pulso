@@ -56,7 +56,6 @@ enum DemoData {
             segments.append(segment)
             time = segment.end
         }
-        add(.awake, 4...14)
         let cycles = Int.random(in: 4...5, using: &random)
         for cycle in 0..<cycles {
             add(.light, 14...34)
@@ -68,7 +67,7 @@ enum DemoData {
         }
         add(.light, 8...20)
         var session = SleepSession(source: .sequence, start: start, end: time, segments: segments)
-        session.fellAsleep = segments[0].end
+        session.fellAsleep = start
         session.wokeUp = time
         session.score = Int.random(in: 71...92, using: &random)
         session.efficiency = Int.random(in: 88...97, using: &random)
@@ -80,7 +79,7 @@ enum DemoData {
         session.spo2 = Int.random(in: 95...97, using: &random)
         session.lowestSpO2 = Int.random(in: 90...93, using: &random)
         session.breathing = Int.random(in: 13...16, using: &random)
-        session.wakeCount = segments.filter { $0.stage == .awake }.count - 1
+        session.wakeCount = segments.filter { $0.stage == .awake }.count
         return session
     }
 

@@ -44,7 +44,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(samples, (0..<25).map { MinuteSample(minute: noon / 60 + $0, steps: 10, heartRate: 70 + $0) })
         let sleep = await store.sleep(in: ever)
         XCTAssertEqual(sleep.map(\.score), [81])
-        XCTAssertEqual(sleep.map(\.start), [unix("2026-12-22T23:10:00Z")])
+        XCTAssertEqual(sleep.map(\.start), [unix("2026-12-22T23:20:00Z")])
         let readings = await store.stress(in: ever)
         XCTAssertEqual(readings.map(\.score), [44, 61])
         XCTAssertEqual(progress, [1.0 / 3.0, 2.0 / 3.0, 1.0])
@@ -98,14 +98,15 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(band.complaints, [])
     }
 
-    func testTheBedTimeCapabilityDecidesWhereTheStagesBegin() async throws {
-        for (bits, start) in [([143, 199], "2026-12-22T23:10:00Z"), ([143], "2026-12-22T23:20:00Z")] as [(Set<Int>, String)] {
+    // 199 is the bed time capability
+    func testTheStagesBeginAtFallingAsleepWhateverTheBandAnnounces() async throws {
+        for bits in [[143, 199], [143]] as [Set<Int>] {
             let band = try await bandWithADay()
             band.capabilities = bits
             let store = HistoryStore(folder: scratchFolder())
             _ = try await sync(band, store)
             let sleep = await store.sleep(in: ever)
-            XCTAssertEqual(sleep.map(\.start), [unix(start)])
+            XCTAssertEqual(sleep.map(\.start), [unix("2026-12-22T23:20:00Z")])
         }
     }
 

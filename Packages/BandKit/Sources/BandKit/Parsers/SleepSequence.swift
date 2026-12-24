@@ -4,7 +4,6 @@ import Foundation
 // HuaweiSequenceDataFileParser.java, HuaweiSequenceDataParserBase.java, HuaweiTrueSleepSequenceDataParser.java
 enum SleepSequence {
     private enum Field: Int {
-        case bedTime = 700_013_298
         case fellAsleep = 700_013_686
         case wokeUp = 700_013_156
         case validData = 700_013_786
@@ -22,9 +21,9 @@ enum SleepSequence {
         case wakeCount = 700_013_635
     }
 
-    // `countsFromBed`: the band has the bed time capability, so the stages begin there and not at falling asleep
-    // (HuaweiTrueSleepSequenceDataParser.getTime)
-    static func parse(_ file: [UInt8], countsFromBed: Bool) -> [SleepSession] {
+    // On the Band 10 the stages begin at falling asleep, not at going to bed as Gadgetbridge has it for the bands with
+    // the bed time capability (HuaweiTrueSleepSequenceDataParser.getTime)
+    static func parse(_ file: [UInt8]) -> [SleepSession] {
         var reader = ByteReader(file)
         // Header: size, dictionary, file type, version, 20 reserved bytes
         guard reader.skip(8), let fileType = reader.uint(2), reader.skip(22) else { return [] }
@@ -39,7 +38,7 @@ enum SleepSequence {
             }
             guard let details = reader.bytes(detailLength) else { break }
             guard version == 1, summaryType == 2, fileType != 2, let fields = fields(summary) else { continue }
-            if let session = session(fields, details: details, start: start, end: end, countsFromBed: countsFromBed) { sessions.append(session) }
+            if let session = session(fields, details: details, start: start, end: end) { sessions.append(session) }
         }
         return sessions
     }
@@ -74,16 +73,16 @@ enum SleepSequence {
         }
     }
 
-    private static func session(_ fields: [Field: Double], details: [UInt8], start: Int, end: Int, countsFromBed: Bool) -> SleepSession? {
+    private static func session(_ fields: [Field: Double], details: [UInt8], start: Int, end: Int) -> SleepSession? {
         func value(_ field: Field, _ range: ClosedRange<Double>) -> Int? {
             fields[field].flatMap { range.contains($0) ? Int($0.rounded()) : nil }
         }
         let time = 1_000_000_000.0...4_294_967_295.0
         let fellAsleep = value(.fellAsleep, time)
-        // Without validData the band fills bed time and score with random numbers (correctSummary)
+        // Without validData the band fills the score with random numbers (correctSummary)
         let isValid = value(.validData, 0...Double(Int32.max)) != nil
         // On the whole minute
-        guard let base = (isValid && countsFromBed ? value(.bedTime, time) : nil) ?? fellAsleep ?? (start > 0 ? start : nil) else { return nil }
+        guard let base = fellAsleep ?? (start > 0 ? start : nil) else { return nil }
 
         let segments = segments(details, from: base / 60 * 60)
         let first = segments.first?.start ?? start

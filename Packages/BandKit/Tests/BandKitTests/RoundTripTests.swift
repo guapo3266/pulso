@@ -255,7 +255,7 @@ final class RoundTripTests: XCTestCase {
             _ = VarInt.decode(bytes, at: 0)
             _ = [UInt8](hex: String(decoding: bytes, as: UTF8.self))
             _ = FileDownload.Block(bytes)
-            _ = SleepSequence.parse(bytes, countsFromBed: true)
+            _ = SleepSequence.parse(bytes)
             _ = StressFile.parse(bytes)
             _ = capabilities.has(Int(bytes.first ?? 0) * 3)
             for command in [0x03, 0x05] as [UInt8] {
@@ -288,7 +288,7 @@ final class RoundTripTests: XCTestCase {
         for _ in 0..<1500 {
             var damaged = random.next() % 2 == 0 ? night : stress
             for _ in 0..<Int.random(in: 1...8, using: &random) { damaged[Int.random(in: 0..<damaged.count, using: &random)] = UInt8.random(in: 0...255, using: &random) }
-            _ = SleepSequence.parse(damaged, countsFromBed: random.next() % 2 == 0)
+            _ = SleepSequence.parse(damaged)
             _ = StressFile.parse(damaged)
         }
     }

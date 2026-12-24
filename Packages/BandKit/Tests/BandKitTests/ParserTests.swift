@@ -3,9 +3,11 @@ import XCTest
 
 final class SleepSequenceTests: XCTestCase {
     private let bed = unix("2026-12-22T23:10:00Z")
+    // At 23:20:30, on the whole minute
+    private let asleep = unix("2026-12-22T23:20:00Z")
 
-    private func one(_ night: SleepFile.Night, fileType: Int = 1, countsFromBed: Bool = true) throws -> SleepSession {
-        let sessions = SleepSequence.parse(SleepFile(fileType: fileType, nights: [night]).bytes, countsFromBed: countsFromBed)
+    private func one(_ night: SleepFile.Night, fileType: Int = 1) throws -> SleepSession {
+        let sessions = SleepSequence.parse(SleepFile(fileType: fileType, nights: [night]).bytes)
         XCTAssertEqual(sessions.count, 1)
         return try XCTUnwrap(sessions.first)
     }
@@ -13,11 +15,11 @@ final class SleepSequenceTests: XCTestCase {
     func testAWholeNight() throws {
         let session = try one(SleepFile.night())
         XCTAssertEqual(session.source, .sequence)
-        XCTAssertEqual(session.start, bed)
+        XCTAssertEqual(session.start, asleep)
         XCTAssertEqual(session.end, unix("2026-12-23T06:50:00Z"))
-        XCTAssertEqual(session.segments.map(\.stage), [.awake, .light, .deep, .rem, .awake, .light])
-        XCTAssertEqual(session.segments.map(\.minutes), [10, 120, 90, 60, 5, 175])
-        XCTAssertEqual(session.segments[2].start, unix("2026-12-23T01:20:00Z"))
+        XCTAssertEqual(session.segments.map(\.stage), [.light, .deep, .rem, .awake, .light])
+        XCTAssertEqual(session.segments.map(\.minutes), [120, 90, 60, 5, 175])
+        XCTAssertEqual(session.segments[1].start, unix("2026-12-23T01:20:00Z"))
         XCTAssertEqual(session.asleepMinutes, 445)
         XCTAssertEqual(session.fellAsleep, bed + 630)
         XCTAssertEqual(session.wokeUp, unix("2026-12-23T06:50:00Z"))
@@ -35,23 +37,21 @@ final class SleepSequenceTests: XCTestCase {
         XCTAssertFalse(session.isNap)
     }
 
-    // HuaweiTrueSleepSequenceDataParser.getTime
-    func testStagesCountFromFallingAsleepWithoutTheBedTimeCapability() throws {
-        let session = try one(SleepFile.night(), countsFromBed: false)
-        // Asleep at 23:20:30, on the whole minute
-        XCTAssertEqual(session.start, unix("2026-12-22T23:20:00Z"))
-        XCTAssertEqual(session.score, 81)
+    func testWithoutTheTimeOfFallingAsleepTheRecordItselfSaysWhereItBegins() throws {
+        var night = SleepFile.night()
+        night.fields.removeAll { $0.id == SleepFile.fellAsleep }
+        XCTAssertEqual(try one(night).start, bed)
     }
 
     // correctSummary: without validData the bed time and the score are random numbers
-    func testWithoutValidDataBedTimeAndScoreAreNotBelieved() throws {
+    func testWithoutValidDataTheScoreIsNotBelieved() throws {
         for missing in [nil, [0xBF, 0x80, 0x00, 0x00]] as [[UInt8]?] {
             var night = SleepFile.night()
             night.fields.removeAll { [SleepFile.validData, SleepFile.bedTime].contains($0.id) }
             night.set(SleepFile.bedTime, unix("2027-08-01T05:00:00Z"))
             if let missing { night.fields.append((SleepFile.validData, 1, missing)) }
             let session = try one(night)
-            XCTAssertEqual(session.start, unix("2026-12-22T23:20:00Z"))
+            XCTAssertEqual(session.start, asleep)
             XCTAssertNil(session.score)
             XCTAssertNil(session.efficiency)
             XCTAssertEqual(session.hrv, 47)
@@ -62,10 +62,10 @@ final class SleepSequenceTests: XCTestCase {
     func testNullValuesAreNotReadings() throws {
         var night = SleepFile.night()
         night.fields = night.fields.map { field in
-            [SleepFile.fellAsleep, SleepFile.bedTime, SleepFile.validData].contains(field.id) ? field : (id: field.id, type: 1, value: [0xBF, 0x80, 0x00, 0x00])
+            [SleepFile.fellAsleep, SleepFile.validData].contains(field.id) ? field : (id: field.id, type: 1, value: [0xBF, 0x80, 0x00, 0x00])
         }
         let session = try one(night)
-        XCTAssertEqual(session.start, bed)
+        XCTAssertEqual(session.start, asleep)
         XCTAssertNil(session.wokeUp)
         XCTAssertNil(session.score)
         XCTAssertNil(session.efficiency)
@@ -122,7 +122,7 @@ final class SleepSequenceTests: XCTestCase {
         var night = SleepFile.night()
         night.stages = [(600, 1), (1200, 9), (600, 3)]
         let session = try one(night)
-        XCTAssertEqual(session.segments, [.init(stage: .light, start: bed, minutes: 10), .init(stage: .deep, start: bed + 1800, minutes: 10)])
+        XCTAssertEqual(session.segments, [.init(stage: .light, start: asleep, minutes: 10), .init(stage: .deep, start: asleep + 1800, minutes: 10)])
     }
 
     // parseSleepDetails skips records of no time, no stage, a broken minute or more than a day
@@ -130,7 +130,7 @@ final class SleepSequenceTests: XCTestCase {
         var night = SleepFile.night()
         night.stages = [(600, 1), (0, 3), (600, 0), (90, 3), (1441 * 60, 3), (600, 1), (600, 2)]
         let session = try one(night)
-        XCTAssertEqual(session.segments, [.init(stage: .light, start: bed, minutes: 20), .init(stage: .rem, start: bed + 1200, minutes: 10)])
+        XCTAssertEqual(session.segments, [.init(stage: .light, start: asleep, minutes: 20), .init(stage: .rem, start: asleep + 1200, minutes: 10)])
     }
 
     func testRecordsOfAnotherKindAreSkippedAndTheNextOnesRead() {
@@ -139,18 +139,18 @@ final class SleepSequenceTests: XCTestCase {
         var plain = SleepFile.night(bed: bed - 2 * 86400)
         plain.summaryType = 1
         let file = SleepFile(nights: [version2, plain, SleepFile.night()])
-        XCTAssertEqual(SleepSequence.parse(file.bytes, countsFromBed: true).map(\.start), [bed])
-        XCTAssertEqual(SleepSequence.parse(SleepFile(fileType: 2, nights: [SleepFile.night()]).bytes, countsFromBed: true), [])
+        XCTAssertEqual(SleepSequence.parse(file.bytes).map(\.start), [asleep])
+        XCTAssertEqual(SleepSequence.parse(SleepFile(fileType: 2, nights: [SleepFile.night()]).bytes), [])
     }
 
     func testAFileCutAnywhereGivesOnlyWholeNights() {
         let first = SleepFile.night(), second = SleepFile.night(bed: bed + 86400)
         let file = SleepFile(nights: [first, second]).bytes
-        let whole = SleepSequence.parse(file, countsFromBed: true)
+        let whole = SleepSequence.parse(file)
         XCTAssertEqual(whole.count, 2)
         let endOfFirst = 32 + first.bytes.count
         for count in 0..<file.count {
-            XCTAssertEqual(SleepSequence.parse(Array(file.prefix(count)), countsFromBed: true), count < endOfFirst ? [] : [whole[0]], "\(count) B")
+            XCTAssertEqual(SleepSequence.parse(Array(file.prefix(count))), count < endOfFirst ? [] : [whole[0]], "\(count) B")
         }
     }
 
@@ -160,13 +160,13 @@ final class SleepSequenceTests: XCTestCase {
             for value in [0, 1, 7, 0x7FFF, 0xFFFF, 0x7FFF_FFFF, 0xFFFF_FFFF] {
                 var lying = file
                 lying.replaceSubrange(offset..<(offset + size), with: Wire.be(value, size))
-                XCTAssertLessThanOrEqual(SleepSequence.parse(lying, countsFromBed: true).count, 1)
+                XCTAssertLessThanOrEqual(SleepSequence.parse(lying).count, 1)
             }
         }
         for i in 32..<file.count {
             var damaged = file
             damaged[i] ^= 0xFF
-            for session in SleepSequence.parse(damaged, countsFromBed: true) {
+            for session in SleepSequence.parse(damaged) {
                 XCTAssertGreaterThan(session.end, session.start)
                 XCTAssertLessThanOrEqual(session.end - session.start, 48 * 3600)
             }

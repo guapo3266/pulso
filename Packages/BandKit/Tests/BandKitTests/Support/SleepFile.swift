@@ -52,7 +52,8 @@ struct SleepFile {
         return out + records
     }
 
-    // In bed at 23:10, asleep at 23:20:30, up at 6:50 (UTC). The stages add up to the time from bed to waking up.
+    // In bed at 23:10, asleep at 23:20:30, up at 6:50 (UTC). The stages add up to the time from falling asleep to
+    // waking up.
     static func night(bed: Int = unix("2026-12-22T23:10:00Z")) -> Night {
         var night = Night(start: bed, end: bed + 460 * 60)
         night.set(fellAsleep, bed + 630)
@@ -71,7 +72,7 @@ struct SleepFile {
         night.fields.append((lowestSpO2, 6, Wire.be(Int(bitPattern: UInt(91.0.bitPattern)), 8)))
         night.set(breathing, 14)
         night.set(wakeCount, 1)
-        night.stages = [(10 * 60, 4), (120 * 60, 1), (90 * 60, 3), (60 * 60, 2), (5 * 60, 4), (175 * 60, 1)]
+        night.stages = [(120 * 60, 1), (90 * 60, 3), (60 * 60, 2), (5 * 60, 4), (175 * 60, 1)]
         return night
     }
 
