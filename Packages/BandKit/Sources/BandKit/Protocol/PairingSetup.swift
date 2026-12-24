@@ -83,6 +83,8 @@ struct SetupResult {
     var capabilities: BandCapabilities?
     // Steps the band refused or did not answer
     var failed: [String] = []
+
+    static let account = "Cuenta"
 }
 
 extension HuaweiSession {
@@ -113,9 +115,9 @@ extension HuaweiSession {
         capabilities.summary.forEach { log(.info, $0) }
 
         if capabilities.supports(0x1A, 0x05), capabilities.supports(0x1A, 0x06) {
-            try await step("Cuenta") {
+            try await step(SetupResult.account) {
                 try await command(0x1A, 0x05, PairingSetup.account(account, differentAccount: capabilities.has(BandCapabilities.Bit.differentAccount)),
-                                  label: "Cuenta")
+                                  label: SetupResult.account)
             }
         }
         if capabilities.supports(0x01, 0x31) {

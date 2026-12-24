@@ -51,6 +51,8 @@ final class BandLink: NSObject {
 
     private(set) var log = TechnicalLog()
     private(set) var account: AccountID?
+    // The band works but did not accept the account ID
+    private(set) var accountRejected = false
 
     // Called when a sync brought something new
     @ObservationIgnored var onHistoryChange: () -> Void = {}
@@ -75,6 +77,7 @@ final class BandLink: NSObject {
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var keepAliveTask: Task<Void, Never>?
     @ObservationIgnored private var firstConnectTask: Task<Void, Never>?
+    @ObservationIgnored private var channelTask: Task<Void, Never>?
     // The person asked to pair: without it a band without a saved key is not asked for a PIN again and again
     @ObservationIgnored private var pairingRequested = false
     @ObservationIgnored private var failedConnects = 0
@@ -252,6 +255,7 @@ final class BandLink: NSObject {
     func pair(_ band: Found, account: AccountID) {
         guard central != nil else { return }
         stopSearch()
+        cut()
         log.hide(account.digits)
         credentials.set(account.digits, for: CredentialStore.huaweiAccountKey)
         self.account = account
@@ -260,7 +264,6 @@ final class BandLink: NSObject {
         failedPairings = 0
         connect(.person)
         // Only the first time: afterwards the band may be away for days
-        firstConnectTask?.cancel()
         firstConnectTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
             guard !Task.isCancelled, let self, self.state == .connecting, self.pairingRequested else { return }
@@ -270,9 +273,20 @@ final class BandLink: NSObject {
         }
     }
 
+    // Back to the list, with the account ID at hand to correct it
+    func chooseAgain() {
+        if let band = policy.band { session.forgetPairing(for: band.uuidString) }
+        policy.forget()
+        cut()
+        defaults.removeObject(forKey: Key.paired)
+        hasPaired = false
+        accountRejected = false
+        state = .noBand
+    }
+
     // After a failure, or when the band no longer knows this iPhone
     func pairAgain() {
-        guard let band = policy.band else { return forgetBand() }
+        guard hasPaired, let band = policy.band, known(band) != nil else { return chooseAgain() }
         if case .failed(.pairingReplaced) = state { session.forgetPairing(for: band.uuidString) }
         pairingRequested = true
         failedPairings = 0
@@ -280,18 +294,14 @@ final class BandLink: NSObject {
     }
 
     func forgetBand() {
-        if let band = policy.band { session.forgetPairing(for: band.uuidString) }
-        policy.forget()
-        cut()
+        chooseAgain()
         credentials.set(nil, for: CredentialStore.huaweiAccountKey)
-        for key in [Key.info, Key.capabilities, Key.lastSync, Key.battery, Key.paired] { defaults.removeObject(forKey: key) }
-        hasPaired = false
+        for key in [Key.info, Key.capabilities, Key.lastSync, Key.battery] { defaults.removeObject(forKey: key) }
         account = nil
         info = nil
         battery = nil
         capabilities = nil
         lastSync = nil
-        state = .noBand
     }
 
     // MARK: - Connection
@@ -322,12 +332,18 @@ final class BandLink: NSObject {
     // Drops the link and connects again; didDisconnectPeripheral does the second half
     func reconnect() {
         guard policy.mayConnect(.person), policy.band != nil else { return }
-        if let peripheral, peripheral.state != .disconnected {
+        if let peripheral, peripheral.state == .connected {
             state = .connecting
             central?.cancelPeripheralConnection(peripheral)
         } else {
+            // Cancelling a connection that is only pending is not reported back, so go on right away
+            if let peripheral { central?.cancelPeripheralConnection(peripheral) }
             connect(.person)
         }
+    }
+
+    private func known(_ band: UUID) -> CBPeripheral? {
+        peripheralsFound[band] ?? central?.retrievePeripherals(withIdentifiers: [band]).first
     }
 
     // The only place that connects
@@ -337,8 +353,8 @@ final class BandLink: NSObject {
             state = idleState
             return
         }
-        guard let known = peripheralsFound[band] ?? central.retrievePeripherals(withIdentifiers: [band]).first else {
-            state = .failed(.removedByBand)
+        guard let known = known(band) else {
+            state = .failed(.other("iOS no encuentra la pulsera"))
             return
         }
         peripheral = known
@@ -375,6 +391,7 @@ final class BandLink: NSObject {
 
     private func clearConnection() {
         keepAliveTask?.cancel()
+        channelTask?.cancel()
         writeTimer?.cancel()
         writeCharacteristic = nil
         notifyCharacteristic = nil
@@ -391,6 +408,7 @@ final class BandLink: NSObject {
 
     // The channel is open: pair (or resume with the saved key), set up and read
     private func channelReady() {
+        channelTask?.cancel()
         guard let band = policy.band, let account else { return }
         let hasKey = session.hasPairing(for: band.uuidString)
         guard hasKey || pairingRequested else {
@@ -407,6 +425,7 @@ final class BandLink: NSObject {
             if let info = setup.info { save(info) }
             if let battery = setup.battery { save(battery: battery) }
             if let capabilities = setup.capabilities { save(capabilities) }
+            accountRejected = setup.failed.contains(SetupResult.account)
             defaults.set(true, forKey: Key.paired)
             hasPaired = true
             state = .ready
@@ -472,6 +491,12 @@ final class BandLink: NSObject {
         if account == nil, hasPaired, central != nil {
             loadAccount()
             if account != nil, !policy.isReleased { reconnect() }
+        }
+        // The person may be back from fixing it in Settings
+        if hasPaired, case .failed(let problem) = state, problem != .pairingReplaced {
+            failedPairings = 0
+            failedConnects = 0
+            reconnect()
         }
         guard state == .ready else { return }
         if lastSync.map({ Date().timeIntervalSince($0) > 600 }) ?? true { sync() }
@@ -645,6 +670,13 @@ extension BandLink: @preconcurrency CBCentralManagerDelegate {
         failedConnects = 0
         note(.info, "Conectada")
         peripheral.discoverServices([Self.service])
+        channelTask?.cancel()
+        channelTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, let self, self.state == .connecting else { return }
+            self.note(.error, "El canal no se abrió")
+            self.reconnect()
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
