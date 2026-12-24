@@ -40,7 +40,8 @@ struct FacesView: View {
             .disabled(!isReady)
         }
         .photosPicker(isPresented: $isPickingPhoto, selection: $photo, matching: .images)
-        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [UTType(importedAs: "com.huawei.hwt")]) { result in
+        // Any file: iOS does not always know what a .hwt is, and would hide it
+        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [.data]) { result in
             if case .success(let url) = result { faces.open(url, for: pictured) }
         }
         .onChange(of: photo) {

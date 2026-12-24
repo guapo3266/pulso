@@ -59,11 +59,8 @@ struct RootView: View {
         content
             .modifier(CallAlert(isSheet: false))
             .alert("La pulsera no guardó el cambio", isPresented: $controls.hasFailed) {}
-            .onOpenURL { url in
-                controls.faces.open(url)
-                // iOS leaves a copy here for the app, and nobody else takes it away
-                if url.deletingLastPathComponent().lastPathComponent == "Inbox" { try? FileManager.default.removeItem(at: url) }
-            }
+            // iOS leaves a copy there for the app
+            .onOpenURL { controls.faces.open($0, isCopy: $0.deletingLastPathComponent().lastPathComponent == "Inbox") }
             .sheet(item: Binding { controls.faces.draft } set: { controls.faces.draft = $0 }) { FaceSheet(draft: $0) }
             .alert(controls.faces.problem ?? "", isPresented: Binding { controls.faces.draft == nil && controls.faces.problem != nil } set: { if !$0 { controls.faces.problem = nil } }) {}
     }

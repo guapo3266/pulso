@@ -116,21 +116,31 @@ final class BandFaces {
 
     // MARK: - What to install, or the picture of one that already is
 
-    func open(_ url: URL, for face: BandFace? = nil) {
-        guard progress == nil else { return }
-        let isOutside = url.startAccessingSecurityScopedResource()
-        defer { if isOutside { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let package = try FacePackage(Data(contentsOf: url, atMost: FacePackage.largestFile))
-            if let face {
-                if let cover = Self.cover(package) { keep(cover, for: face.id) } else { problem = "No trae imagen" }
-            } else {
-                draft = Draft(content: .package(package))
+    // `isCopy`: nobody else takes it away
+    func open(_ url: URL, for face: BandFace? = nil, isCopy: Bool = false) {
+        Task {
+            do {
+                let package = try await Task.detached {
+                    let isOutside = url.startAccessingSecurityScopedResource()
+                    defer {
+                        if isOutside { url.stopAccessingSecurityScopedResource() }
+                        if isCopy { try? FileManager.default.removeItem(at: url) }
+                    }
+                    return try FacePackage(Data(contentsOf: url, atMost: FacePackage.largestFile))
+                }.value
+                guard progress == nil else { return }
+                if let face {
+                    if let cover = Self.cover(package) { keep(cover, for: face.id) } else { problem = "No trae imagen" }
+                } else {
+                    draft = Draft(content: .package(package))
+                }
+            } catch FacePackage.Problem.forAnotherScreen {
+                problem = "Es para otra pantalla"
+            } catch is FacePackage.Problem, is Data.TooBig {
+                problem = "No es una carátula"
+            } catch {
+                problem = "No se pudo abrir el archivo"
             }
-        } catch FacePackage.Problem.forAnotherScreen {
-            problem = "Es para otra pantalla"
-        } catch {
-            problem = "No es una carátula"
         }
     }
 
@@ -156,9 +166,18 @@ final class BandFaces {
 extension Data {
     struct TooBig: Error {}
 
-    // Any file can be picked, also one that does not fit in the memory
+    // Any file can be picked, also one that does not fit in the memory. One in iCloud comes down first, so this may take a
+    // while: not on the main thread.
     init(contentsOf url: URL, atMost limit: Int) throws {
-        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit else { throw TooBig() }
-        try self.init(contentsOf: url)
+        var refusal: NSError?
+        var data: Result<Data, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: url, error: &refusal) { url in
+            data = Result {
+                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit else { throw TooBig() }
+                return try Data(contentsOf: url)
+            }
+        }
+        guard let data else { throw (refusal as Error?) ?? CocoaError(.fileReadUnknown) }
+        self = try data.get()
     }
 }
