@@ -1,0 +1,51 @@
+# XcodeGen spec. The .xcodeproj is generated on CI and never committed, so the project stays editable from Windows.
+name: Pulso
+options:
+  bundleIdPrefix: io.github.guapo3266
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: es
+  createIntermediateGroups: true
+
+targets:
+  Pulso:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      # The same files "swift test" runs, compiled into the app
+      - path: Packages/BandKit/Sources/BandKit
+        group: BandKit
+      - App/Resources/Assets.xcassets
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Pulso
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSBluetoothAlwaysUsageDescription: Para leer tu pulsera.
+        UIBackgroundModes: [bluetooth-central]
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.guapo3266.pulso
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+schemes:
+  Pulso:
+    build:
+      targets:
+        Pulso: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,33 @@
+#!/bin/sh
+# Screenshots of the app with made-up data (-demo): every screen in light and dark, the main ones with large text.
+#   sh Tools/capturas.sh Pulso.app output-folder
+set -e
+APP="$1"
+OUT="$2"
+ID=io.github.guapo3266.pulso
+mkdir -p "$OUT"
+
+# 390 x 844 points, the iPhone 12's screen
+DEVICE=$(xcrun simctl list devices available | grep -E "iPhone (16e|17e|14|13) \(" | head -n 1 | grep -oE "[0-9A-F-]{36}" || true)
+if [ -z "$DEVICE" ]; then DEVICE=$(xcrun simctl list devices available | grep "iPhone" | head -n 1 | grep -oE "[0-9A-F-]{36}"); fi
+xcrun simctl boot "$DEVICE" || true
+xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+xcrun simctl install "$DEVICE" "$APP"
+xcrun simctl privacy "$DEVICE" grant bluetooth-peripheral "$ID" 2>/dev/null || true
+
+shot() { # name, screen
+  xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "(es)" -AppleLocale es_ES > /dev/null
+  sleep 4
+  xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
+}
+
+SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-liberada emparejar emparejar-cuenta registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
+for MODE in light dark; do
+  xcrun simctl ui "$DEVICE" appearance "$MODE"
+  for SCREEN in $SCREENS; do shot "$SCREEN-$MODE" "$SCREEN"; done
+done
+xcrun simctl ui "$DEVICE" appearance light
+xcrun simctl ui "$DEVICE" content_size accessibility-large
+for SCREEN in hoy sueno pulsera pasos emparejar-cuenta; do shot "$SCREEN-grande" "$SCREEN"; done
+ls "$OUT" | wc -l

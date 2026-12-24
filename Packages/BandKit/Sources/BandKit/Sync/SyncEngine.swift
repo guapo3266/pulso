@@ -1,0 +1,89 @@
+import Foundation
+
+// Reads what the band recorded since last time into the history. Everything can be read twice without harm, so each
+// reading starts a little before the previous one ended, and one that breaks off starts over next time.
+@MainActor
+struct SyncEngine {
+    let session: HuaweiSession
+    let store: HistoryStore
+    let capabilities: BandCapabilities
+
+    // A band keeps about a week; what is older comes back empty
+    static let firstReading: TimeInterval = 14 * 86400
+
+    struct Report: Equatable {
+        var failed: [String] = []
+        var isComplete: Bool { failed.isEmpty }
+    }
+
+    // `changed` is called whenever there is something new to show. A part that fails is reported and the others go on;
+    // only losing the connection ends it.
+    func run(now: Date = Date(), includingSleep: Bool = true, progress: (Double) -> Void = { _ in }, changed: () -> Void = {}) async throws -> Report {
+        var report = Report()
+        var marks = await store.marks()
+
+        func part(_ name: String, _ work: () async throws -> Void) async throws {
+            do {
+                try await work()
+                changed()
+            } catch HuaweiSessionError.disconnected {
+                throw HuaweiSessionError.disconnected
+            } catch {
+                session.log(.error, "\(name): \(error)")
+                report.failed.append(name)
+            }
+        }
+
+        try await part("Pasos") {
+            try await store.set(try await session.dayTotals(), at: now)
+        }
+        try await part("Actividad") {
+            try await session.samples(from: since(marks.activity, now: now, overlap: 1800), to: now, progress: progress) {
+                try await store.add($0)
+            }
+            marks.activity = now
+            try await store.set(marks)
+        }
+        if capabilities.supports(0x20, 0x09) {
+            try await part("Estrés") {
+                try await file(.stress, since: since(marks.stress, now: now, overlap: 6 * 3600), now: now) { bytes in
+                    let readings = StressFile.parse(bytes)
+                    try await store.add(readings)
+                    return readings.count
+                }
+                marks.stress = now
+                try await store.set(marks)
+            }
+        }
+        if includingSleep {
+            try await part("Sueño") {
+                let start = since(marks.sleep, now: now, overlap: 36 * 3600)
+                if capabilities.has(BandCapabilities.Bit.sequenceSleep) {
+                    try await file(.sleep, since: start, now: now) { bytes in
+                        let nights = SleepSequence.parse(bytes)
+                        try await store.add(nights)
+                        return nights.count
+                    }
+                } else {
+                    try await store.add(SleepSession.sessions(from: try await session.sleepPieces(from: start, to: now)))
+                }
+                marks.sleep = now
+                try await store.set(marks)
+            }
+        }
+        return report
+    }
+
+    private func since(_ mark: Date?, now: Date, overlap: TimeInterval) -> Date {
+        let oldest = now.addingTimeInterval(-Self.firstReading)
+        guard let mark, mark <= now else { return oldest }
+        return max(oldest, mark.addingTimeInterval(-overlap))
+    }
+
+    // The bytes are stored before anyone tries to understand them: the band may not hand the file out twice
+    private func file(_ kind: FileDownload.Kind, since start: Date, now: Date, read: ([UInt8]) async throws -> Int) async throws {
+        guard let bytes = try await session.download(kind, from: start, to: now, keep: { try await store.keepRaw($0, name: kind.name, at: now) }) else { return }
+        let count = try await read(bytes)
+        session.log(count > 0 ? .success : .error, "\(kind.name): \(count) registros")
+    }
+}

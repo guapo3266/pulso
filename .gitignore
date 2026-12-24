@@ -1,0 +1,13 @@
+*.xcodeproj/
+.build/
+build/
+DerivedData/
+xcuserdata/
+.DS_Store
+__pycache__/
+*.ipa
+*.hwt
+*.bin
+.env
+App/Info.plist
+App/Widgets/Info.plist

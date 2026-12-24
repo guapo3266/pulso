@@ -1,0 +1,736 @@
+import CoreBluetooth
+import Observation
+import UIKit
+
+// The connection to the band. The connect/restore/write handling comes from HuaSideload (AGPL-3.0, WatchLink.swift),
+// where it is proven on this band; what is new is that every automatic connection asks ConnectionPolicy first.
+@MainActor @Observable
+final class BandLink: NSObject {
+    enum State: Equatable {
+        case noBand                 // never paired
+        case bluetoothOff
+        case bluetoothDenied
+        case released               // left to Huawei Health
+        case connecting             // waiting for the band to be in range
+        case pairing(PairingStage)
+        case ready
+        case failed(Problem)
+    }
+
+    enum Problem: Equatable {
+        case pairingReplaced        // the band no longer knows this iPhone: pair again
+        case removedByBand          // iOS still has a pairing the band deleted: remove it in Settings
+        case other(String)
+    }
+
+    struct Found: Identifiable, Equatable {
+        let id: UUID
+        var name: String
+        var rssi: Int?
+    }
+
+    private(set) var state = State.noBand
+    // Paired at least once: until then only the pairing screen makes sense
+    private(set) var hasPaired = false
+    private(set) var found: [Found] = []
+    private(set) var isSearching = false
+
+    // Kept between launches, so the band's card is not empty while it is away
+    private(set) var info: BandInfo?
+    private(set) var battery: Int?
+    private(set) var capabilities: BandCapabilities?
+
+    private(set) var isSyncing = false
+    private(set) var syncProgress: Double?
+    private(set) var lastSync: Date?
+    private(set) var syncProblem: String?
+
+    private(set) var isMeasuring = false
+    private(set) var heartRate: Int?
+    private(set) var heartRateHistory: [HeartRateStream.Sample] = []
+
+    private(set) var log = TechnicalLog()
+    private(set) var account: AccountID?
+
+    // Called when a sync brought something new
+    @ObservationIgnored var onHistoryChange: () -> Void = {}
+
+    @ObservationIgnored private let store: HistoryStore
+    @ObservationIgnored private let policy = ConnectionPolicy()
+    @ObservationIgnored private let credentials = CredentialStore.shared
+    @ObservationIgnored private let defaults = UserDefaults.standard
+
+    @ObservationIgnored private var central: CBCentralManager?
+    @ObservationIgnored private var peripheral: CBPeripheral?
+    @ObservationIgnored private var peripheralsFound: [UUID: CBPeripheral] = [:]
+    @ObservationIgnored private var restoredToDrop: [CBPeripheral] = []
+    @ObservationIgnored private var writeCharacteristic: CBCharacteristic?
+    @ObservationIgnored private var notifyCharacteristic: CBCharacteristic?
+    @ObservationIgnored private var writeQueue = BluetoothWriteQueue()
+    @ObservationIgnored private var writeTimer: Task<Void, Never>?
+    @ObservationIgnored private let parser = HuaweiPacketParser()
+    @ObservationIgnored private var session: HuaweiSession!
+    @ObservationIgnored private var commands: CommandRunner!
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var keepAliveTask: Task<Void, Never>?
+    @ObservationIgnored private var firstConnectTask: Task<Void, Never>?
+    // The person asked to pair: without it a band without a saved key is not asked for a PIN again and again
+    @ObservationIgnored private var pairingRequested = false
+    @ObservationIgnored private var failedConnects = 0
+    @ObservationIgnored private var failedPairings = 0
+
+    private static let service = CBUUID(string: HuaweiUUID.service)
+    private static let writeUUID = CBUUID(string: HuaweiUUID.write)
+    private static let notifyUUID = CBUUID(string: HuaweiUUID.notify)
+    private static let logFile = URL.applicationSupportDirectory.appending(path: "registro.json")
+
+    private enum Key {
+        static let info = "bandInfo", capabilities = "bandCapabilities", lastSync = "lastSync", battery = "battery", paired = "paired"
+    }
+
+    init(store: HistoryStore) {
+        self.store = store
+        super.init()
+        load()
+        makeSession()
+        state = idleState
+        central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionRestoreIdentifierKey: "PulsoCentral"])
+    }
+
+#if DEBUG
+    // Screenshots and previews: a fixed state and no Bluetooth
+    init(store: HistoryStore, demo state: State, configure: (BandLink) -> Void = { _ in }) {
+        self.store = store
+        super.init()
+        self.state = state
+        makeSession()
+        if state != .noBand {
+            hasPaired = true
+            info = BandInfo(model: "NOR-B29", name: "HUAWEI Band 10", firmware: "5.0.0.167")
+            battery = 76
+            lastSync = Date().addingTimeInterval(-240)
+        }
+        configure(self)
+    }
+
+    func demoFound(_ found: [Found], account: String?) {
+        self.found = found
+        self.account = account.flatMap(AccountID.init)
+        isSearching = true
+    }
+
+    func demoHeartRate(_ values: [Int]) {
+        let start = Date().addingTimeInterval(-TimeInterval(values.count))
+        heartRateHistory = values.enumerated().map {
+            HeartRateStream.Sample(bpm: $0.element, time: start.addingTimeInterval(TimeInterval($0.offset)), confidence: nil)
+        }
+        heartRate = values.last
+        isMeasuring = true
+    }
+
+    func demoLog(_ lines: [(LogKind, String)]) {
+        for (i, line) in lines.enumerated() { log.append(line.0, line.1, at: Date().addingTimeInterval(TimeInterval(i - lines.count))) }
+    }
+#endif
+
+    private func makeSession() {
+        session = HuaweiSession(
+            writeFrame: { [weak self] in self?.write($0) },
+            maxWriteLength: { [weak self] in self?.maxWriteLength ?? 182 },
+            log: { [weak self] in self?.note($0, $1) })
+        session.onSecret = { [weak self] in self?.log.hide($0) }
+        session.onPairingStage = { [weak self] in self?.state = .pairing($0) }
+        session.onHeartRate = { [weak self] in self?.received($0) }
+        session.onFileOffered = { [weak self] offer in
+            // The band has a new night: read it the usual way
+            guard offer.file.type == FileDownload.Kind.sleep.type else { return }
+            self?.sync()
+        }
+        commands = CommandRunner { _ in }
+    }
+
+    // MARK: - Saved state
+
+    private func load() {
+        hasPaired = defaults.bool(forKey: Key.paired)
+        // A first pairing that never finished: start again from the list
+        if !hasPaired { policy.forget() }
+        info = defaults.data(forKey: Key.info).flatMap { try? JSONDecoder().decode(BandInfo.self, from: $0) }
+        capabilities = defaults.data(forKey: Key.capabilities).flatMap { try? JSONDecoder().decode(BandCapabilities.self, from: $0) }
+        lastSync = defaults.object(forKey: Key.lastSync) as? Date
+        battery = defaults.object(forKey: Key.battery) as? Int
+        if let data = try? Data(contentsOf: Self.logFile), let entries = try? JSONDecoder().decode([TechnicalLog.Entry].self, from: data) {
+            log = TechnicalLog(entries: entries)
+        }
+        loadAccount()
+    }
+
+    // The Keychain cannot be read before the first unlock after a restart, when iOS may already have opened the app
+    private func loadAccount() {
+        account = credentials.string(CredentialStore.huaweiAccountKey).flatMap(AccountID.init)
+        if let account { log.hide(account.digits) }
+    }
+
+    private func save(_ info: BandInfo) {
+        // The serial number is only for the band's own answers, never for the disk
+        var kept = info
+        kept.serial = nil
+        self.info = kept
+        defaults.set(try? JSONEncoder().encode(kept), forKey: Key.info)
+    }
+
+    private func save(_ capabilities: BandCapabilities) {
+        self.capabilities = capabilities
+        defaults.set(try? JSONEncoder().encode(capabilities), forKey: Key.capabilities)
+    }
+
+    private func save(battery: Int) {
+        self.battery = battery
+        defaults.set(battery, forKey: Key.battery)
+    }
+
+    func saveLog() {
+        guard central != nil, let data = try? JSONEncoder().encode(log.entries) else { return }
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try? data.write(to: Self.logFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func clearLog() {
+        log.clear()
+        saveLog()
+    }
+
+    private func note(_ kind: LogKind, _ text: String) { log.append(kind, text) }
+
+    // MARK: - Choosing a band
+
+    // Lists bands while the pairing screen is open. A band in use by Huawei Health does not advertise, so the ones iOS
+    // is already connected to are listed too.
+    func startSearch() {
+        guard searchTask == nil, central != nil else { return }
+        isSearching = true
+        found = []
+        searchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.searchOnce()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    func stopSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        guard isSearching else { return }
+        isSearching = false
+        if central?.state == .poweredOn { central?.stopScan() }
+    }
+
+    private func searchOnce() {
+        guard let central, central.state == .poweredOn else { return }
+        let services = [Self.service, CBUUID(string: "180A"), CBUUID(string: "180F"), CBUUID(string: "1812"), CBUUID(string: "1805")]
+        for known in central.retrieveConnectedPeripherals(withServices: services) { discovered(known, name: known.name, rssi: nil, isHuawei: false) }
+        if !central.isScanning {
+            central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        }
+    }
+
+    private func discovered(_ peripheral: CBPeripheral, name: String?, rssi: Int?, isHuawei: Bool) {
+        guard let name = name ?? peripheral.name, isHuawei || name.localizedCaseInsensitiveContains("huawei") else { return }
+        peripheralsFound[peripheral.identifier] = peripheral
+        let item = Found(id: peripheral.identifier, name: name, rssi: rssi)
+        if let i = found.firstIndex(where: { $0.id == item.id }) {
+            if found[i] != item { found[i] = Found(id: item.id, name: name, rssi: rssi ?? found[i].rssi) }
+        } else {
+            found.append(item)
+            found.sort { ($0.rssi ?? 0) > ($1.rssi ?? 0) }
+        }
+    }
+
+    // First pairing. Needs the account ID: there is no way to pair without one.
+    func pair(_ band: Found, account: AccountID) {
+        guard central != nil else { return }
+        stopSearch()
+        log.hide(account.digits)
+        credentials.set(account.digits, for: CredentialStore.huaweiAccountKey)
+        self.account = account
+        policy.use(band.id)
+        pairingRequested = true
+        failedPairings = 0
+        connect(.person)
+        // Only the first time: afterwards the band may be away for days
+        firstConnectTask?.cancel()
+        firstConnectTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, let self, self.state == .connecting, self.pairingRequested else { return }
+            self.cut()
+            self.policy.forget()
+            self.state = .failed(.other("No se encontró la pulsera"))
+        }
+    }
+
+    // After a failure, or when the band no longer knows this iPhone
+    func pairAgain() {
+        guard let band = policy.band else { return forgetBand() }
+        if case .failed(.pairingReplaced) = state { session.forgetPairing(for: band.uuidString) }
+        pairingRequested = true
+        failedPairings = 0
+        reconnect()
+    }
+
+    func forgetBand() {
+        if let band = policy.band { session.forgetPairing(for: band.uuidString) }
+        policy.forget()
+        cut()
+        credentials.set(nil, for: CredentialStore.huaweiAccountKey)
+        for key in [Key.info, Key.capabilities, Key.lastSync, Key.battery, Key.paired] { defaults.removeObject(forKey: key) }
+        hasPaired = false
+        account = nil
+        info = nil
+        battery = nil
+        capabilities = nil
+        lastSync = nil
+        state = .noBand
+    }
+
+    // MARK: - Connection
+
+    // Leaves the band to Huawei Health. Written down first: from here on nothing connects until takeBack().
+    func release() {
+        policy.release()
+        retryTask?.cancel()
+        note(.info, "Pulsera liberada")
+        let wasMeasuring = isMeasuring
+        if wasMeasuring { stopHeartRate() }
+        state = .released
+        saveLog()
+        Task {
+            // Leaves time for the live heart rate to be closed
+            if wasMeasuring { try? await Task.sleep(for: .milliseconds(400)) }
+            guard policy.isReleased else { return }
+            cut()
+        }
+    }
+
+    func takeBack() {
+        guard let band = policy.band else { return }
+        policy.use(band)
+        connect(.person)
+    }
+
+    // Drops the link and connects again; didDisconnectPeripheral does the second half
+    func reconnect() {
+        guard policy.mayConnect(.person), policy.band != nil else { return }
+        if let peripheral, peripheral.state != .disconnected {
+            state = .connecting
+            central?.cancelPeripheralConnection(peripheral)
+        } else {
+            connect(.person)
+        }
+    }
+
+    // The only place that connects
+    private func connect(_ trigger: ConnectionPolicy.Trigger) {
+        guard let central else { return }
+        guard policy.mayConnect(trigger), let band = policy.band, central.state == .poweredOn else {
+            state = idleState
+            return
+        }
+        guard let known = peripheralsFound[band] ?? central.retrievePeripherals(withIdentifiers: [band]).first else {
+            state = .failed(.removedByBand)
+            return
+        }
+        peripheral = known
+        known.delegate = self
+        state = .connecting
+        // No timeout: iOS connects as soon as the band is in range, with the app closed too
+        central.connect(known)
+    }
+
+    private var idleState: State {
+        guard policy.band != nil else { return .noBand }
+        if policy.isReleased { return .released }
+        switch central?.state {
+        case .poweredOff: return .bluetoothOff
+        case .unauthorized: return .bluetoothDenied
+        default: return .connecting
+        }
+    }
+
+    // Closes this app's connection and clears what belongs to it. Nothing is sent to the band.
+    private func cut() {
+        firstConnectTask?.cancel()
+        retryTask?.cancel()
+        let closing = peripheral
+        peripheral = nil
+        if let closing, central?.state == .poweredOn {
+            if closing.state == .connected, let notifyCharacteristic, notifyCharacteristic.isNotifying {
+                closing.setNotifyValue(false, for: notifyCharacteristic)
+            }
+            central?.cancelPeripheralConnection(closing)
+        }
+        clearConnection()
+    }
+
+    private func clearConnection() {
+        keepAliveTask?.cancel()
+        writeTimer?.cancel()
+        writeCharacteristic = nil
+        notifyCharacteristic = nil
+        writeQueue = BluetoothWriteQueue()
+        parser.reset()
+        commands.cancel()
+        session.reset()
+        isSyncing = false
+        syncProgress = nil
+        isMeasuring = false
+        heartRate = nil
+        heartRateHistory = []
+    }
+
+    // The channel is open: pair (or resume with the saved key), set up and read
+    private func channelReady() {
+        guard let band = policy.band, let account else { return }
+        let hasKey = session.hasPairing(for: band.uuidString)
+        guard hasKey || pairingRequested else {
+            state = .failed(.pairingReplaced)
+            return
+        }
+        firstConnectTask?.cancel()
+        commands.run("Emparejar", { [self] in
+            try await session.pair(band: band.uuidString)
+            pairingRequested = false
+            failedPairings = 0
+            state = .pairing(.settingUp)
+            let setup = try await session.setUp(bandName: peripheral?.name ?? "", account: account)
+            if let info = setup.info { save(info) }
+            if let battery = setup.battery { save(battery: battery) }
+            if let capabilities = setup.capabilities { save(capabilities) }
+            defaults.set(true, forKey: Key.paired)
+            hasPaired = true
+            state = .ready
+            note(.success, setup.failed.isEmpty ? "Lista" : "Lista, sin: " + setup.failed.joined(separator: ", "))
+            keepAlive()
+            try await readHistory(includingSleep: true)
+        }, failed: { [self] in pairingFailed($0, hadKey: hasKey) })
+    }
+
+    private func pairingFailed(_ error: Error, hadKey: Bool) {
+        note(.error, "\(error)")
+        // The connection is gone or being replaced: didDisconnectPeripheral decides what comes next
+        if case HuaweiSessionError.disconnected = error { return }
+        if state == .ready { return }
+        if case HuaweiAuthError.pairingReplaced = error {
+            state = .failed(.pairingReplaced)
+            return
+        }
+        failedPairings += 1
+        // The band can still hold the encrypted session of the app's last run and ignore a new handshake on this link;
+        // a fresh link cures that
+        if hadKey, failedPairings < 3 {
+            reconnect()
+        } else {
+            state = .failed(.other("\(error)"))
+        }
+    }
+
+    private func connectionLost(_ error: Error?) {
+        clearConnection()
+        if (error as? CBError)?.code == .peerRemovedPairingInformation {
+            peripheral = nil
+            state = .failed(.removedByBand)
+        } else if state == .failed(.pairingReplaced) {
+            // Only pairing again helps
+            peripheral = nil
+        } else {
+            connect(.connectionLost)
+        }
+    }
+
+    // A failed connection is rare and passing (CBCentralManager.h): 2, 4, 8, 16 and 30 s
+    private func retry() {
+        guard policy.mayConnect(.connectFailed) else { return state = idleState }
+        guard failedConnects < 5 else {
+            state = .failed(.other("No se pudo conectar"))
+            return
+        }
+        failedConnects += 1
+        let wait = min(30, 1 << failedConnects)
+        state = .connecting
+        retryTask?.cancel()
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self, self.state == .connecting else { return }
+            self.connect(.connectFailed)
+        }
+    }
+
+    // MARK: - While connected
+
+    func appBecameActive() {
+        if account == nil, hasPaired, central != nil {
+            loadAccount()
+            if account != nil, !policy.isReleased { reconnect() }
+        }
+        guard state == .ready else { return }
+        if lastSync.map({ Date().timeIntervalSince($0) > 600 }) ?? true { sync() }
+    }
+
+    func appWentToBackground() {
+        stopHeartRate()
+        saveLog()
+    }
+
+    // The battery keeps the session alive (never connect_status again), and only when nothing else was said for a while
+    private func keepAlive() {
+        keepAliveTask?.cancel()
+        keepAliveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled, let self, self.state == .ready else { return }
+                guard UIApplication.shared.applicationState == .active,
+                      Date().timeIntervalSince(self.session.lastActivity) > 45 else { continue }
+                if let level = try? await self.session.battery() { self.save(battery: level) }
+            }
+        }
+    }
+
+    func sync() {
+        guard state == .ready, !isSyncing else { return }
+        commands.run("Sincronizar", { [self] in try await readHistory(includingSleep: true) }, failed: { [self] in note(.error, "\($0)") })
+    }
+
+    // For pull to refresh: comes back when the reading ends
+    func syncAndWait() async {
+        sync()
+        while isSyncing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+    }
+
+    private func readHistory(includingSleep: Bool) async throws {
+        isSyncing = true
+        syncProblem = nil
+        // iOS gives an app woken by the band only a few seconds; this asks for as many as there are
+        let time = BackgroundTime("Sincronizar")
+        defer {
+            isSyncing = false
+            syncProgress = nil
+            time.end()
+        }
+        if let level = try? await session.battery() { save(battery: level) }
+        let engine = SyncEngine(session: session, store: store, capabilities: capabilities ?? BandCapabilities())
+        let report = try await engine.run(includingSleep: includingSleep, progress: { [weak self] in self?.syncProgress = $0 },
+                                          changed: { [weak self] in self?.onHistoryChange() })
+        syncProblem = report.isComplete ? nil : report.failed.joined(separator: ", ")
+        lastSync = Date()
+        defaults.set(lastSync, forKey: Key.lastSync)
+        note(report.isComplete ? .success : .error, report.isComplete ? "Sincronizada" : "Sincronizada, sin: " + report.failed.joined(separator: ", "))
+    }
+
+    // MARK: - Live heart rate
+
+    func startHeartRate() {
+        guard state == .ready, !isMeasuring else { return }
+        isMeasuring = true
+        heartRate = nil
+        heartRateHistory = []
+        Task {
+            do {
+                try await session.startHeartRate()
+            } catch {
+                note(.error, "\(error)")
+                isMeasuring = false
+            }
+        }
+    }
+
+    func stopHeartRate() {
+        guard isMeasuring else { return }
+        isMeasuring = false
+        guard central != nil else { return }
+        session.stopHeartRate()
+    }
+
+    private func received(_ sample: HeartRateStream.Sample) {
+        guard isMeasuring else { return }
+        heartRate = sample.bpm
+        heartRateHistory.append(HeartRateStream.Sample(bpm: sample.bpm, time: sample.time ?? Date(), confidence: sample.confidence))
+        if heartRateHistory.count > 300 { heartRateHistory.removeFirst(heartRateHistory.count - 300) }
+    }
+
+    // MARK: - Writing
+
+    private var maxWriteLength: Int {
+        guard let peripheral, let writeCharacteristic else { return 182 }
+        return peripheral.maximumWriteValueLength(for: writeType(writeCharacteristic))
+    }
+
+    private func writeType(_ characteristic: CBCharacteristic) -> CBCharacteristicWriteType {
+        characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
+    }
+
+    private func write(_ frame: [UInt8]) {
+        guard let peripheral, let writeCharacteristic else { return }
+        writeQueue.add(frame, limit: peripheral.maximumWriteValueLength(for: writeType(writeCharacteristic)))
+        flushWrites()
+    }
+
+    private func flushWrites(force: Bool = false) {
+        guard let peripheral, let characteristic = writeCharacteristic else { return }
+        let type = writeType(characteristic)
+        writeQueue.flush(while: { force || type == .withResponse || peripheral.canSendWriteWithoutResponse }) {
+            peripheral.writeValue($0, for: characteristic, type: type)
+        }
+        writeTimer?.cancel()
+        guard writeQueue.waiting > 0 else { return }
+        // peripheralIsReady(toSendWriteWithoutResponse:) goes on from here; should it never come, write on after 5 s
+        writeTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            self?.flushWrites(force: !peripheral.canSendWriteWithoutResponse)
+        }
+    }
+
+    private func isCurrent(_ peripheral: CBPeripheral) -> Bool { peripheral.identifier == self.peripheral?.identifier }
+}
+
+// MARK: - CBCentralManagerDelegate
+
+extension BandLink: @preconcurrency CBCentralManagerDelegate {
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        guard policy.mayConnect(.restored), let ours = restored.first(where: { $0.identifier == policy.band }) else {
+            // Released: iOS kept the connection for us, so it has to be dropped, once Bluetooth is ready
+            restoredToDrop = restored
+            return
+        }
+        restoredToDrop = restored.filter { $0.identifier != ours.identifier }
+        peripheral = ours
+        ours.delegate = self
+        note(.info, "iOS abrió Pulso para la pulsera")
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard central.state == .poweredOn else {
+            // Connection, pending connections and scan are gone with it
+            clearConnection()
+            peripheral = nil
+            state = idleState
+            return
+        }
+        restoredToDrop.forEach { central.cancelPeripheralConnection($0) }
+        restoredToDrop = []
+        failedConnects = 0
+        if let peripheral, peripheral.state == .connected, policy.mayConnect(.restored) {
+            // The band may still hold the previous run's session and ignore a new handshake: start with a fresh link.
+            // didDisconnectPeripheral connects again.
+            state = .connecting
+            central.cancelPeripheralConnection(peripheral)
+        } else {
+            connect(.bluetoothOn)
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        let services = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        discovered(peripheral, name: advertisementData[CBAdvertisementDataLocalNameKey] as? String,
+                   rssi: RSSI.intValue == 127 ? nil : RSSI.intValue, isHuawei: services.contains(Self.service))
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard isCurrent(peripheral), policy.mayConnect(.connectionLost) else {
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
+        failedConnects = 0
+        note(.info, "Conectada")
+        peripheral.discoverServices([Self.service])
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard isCurrent(peripheral) else { return }
+        note(.error, "Sin conexión: \(error?.localizedDescription ?? "sin motivo")")
+        if (error as? CBError)?.code == .peerRemovedPairingInformation {
+            self.peripheral = nil
+            state = .failed(.removedByBand)
+        } else {
+            retry()
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        guard isCurrent(peripheral) else { return }
+        note(.info, "Desconectada" + (error.map { ": \($0.localizedDescription)" } ?? ""))
+        connectionLost(error)
+    }
+}
+
+// MARK: - CBPeripheralDelegate
+
+extension BandLink: @preconcurrency CBPeripheralDelegate {
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard isCurrent(peripheral) else { return }
+        guard let service = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
+            state = .failed(.other("No es una pulsera Huawei"))
+            return
+        }
+        peripheral.discoverCharacteristics([Self.writeUUID, Self.notifyUUID], for: service)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard isCurrent(peripheral), service.uuid == Self.service else { return }
+        writeCharacteristic = service.characteristics?.first { $0.uuid == Self.writeUUID }
+        notifyCharacteristic = service.characteristics?.first { $0.uuid == Self.notifyUUID }
+        guard writeCharacteristic != nil, let notifyCharacteristic else {
+            state = .failed(.other("No es una pulsera Huawei"))
+            return
+        }
+        peripheral.setNotifyValue(true, for: notifyCharacteristic)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard isCurrent(peripheral), characteristic.uuid == Self.notifyUUID else { return }
+        if let error {
+            note(.error, "Canal: \(error.localizedDescription)")
+            state = .failed(.other("No se pudo abrir el canal"))
+            return
+        }
+        guard characteristic.isNotifying else { return }
+        note(.info, "Canal abierto, hasta \(maxWriteLength) B")
+        channelReady()
+    }
+
+    func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        flushWrites()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        if let error { note(.error, "Al escribir: \(error.localizedDescription)") }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard isCurrent(peripheral), characteristic.uuid == Self.notifyUUID, let data = characteristic.value else { return }
+        for result in parser.feed([UInt8](data)) {
+            switch result {
+            case .success(let packet): session.receive(packet)
+            case .failure(let error): note(.error, "\(error)")
+            }
+        }
+    }
+}
+
+// Time to finish after the app leaves the screen. Given back when iOS asks for it, or iOS would close the app.
+@MainActor
+private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}

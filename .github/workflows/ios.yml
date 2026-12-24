@@ -1,0 +1,139 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac que compila
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15]
+      publicar:
+        description: Publicar para SideStore
+        type: boolean
+        default: false
+      novedades:
+        description: Novedades que muestra SideStore
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}-${{ inputs.publicar }}
+  cancel-in-progress: true
+
+env:
+  APP_VERSION: 0.1.${{ github.run_number }}
+  XCODEGEN_VERSION: "2.49.1"
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+
+jobs:
+  tests:
+    name: Pruebas del núcleo
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh Tools/xcode26.sh
+      - name: swift test
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/BandKit --parallel 2>&1 | tee test.log | grep -vE "^\[[0-9]+/[0-9]+\]" | tail -n 200
+      - if: failure()
+        run: grep -E "error:|failed" test.log | sort -u | head -n 100
+
+  capturas:
+    name: Capturas
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh Tools/xcode26.sh
+      - run: sh Tools/xcodegen.sh
+      - name: Compilar para el simulador
+        run: |
+          if ! xcodebuild build -project Pulso.xcodeproj -scheme Pulso -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim.log 2>&1; then
+            grep -E "error:" sim.log | sort -u | head -n 100
+            tail -n 30 sim.log
+            exit 1
+          fi
+          grep -E "warning:" sim.log | grep -v "appintents" | sort -u | head -n 60 || true
+      - name: Capturar
+        run: sh Tools/capturas.sh build/sim/Build/Products/Debug-iphonesimulator/Pulso.app build/capturas
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: build/capturas
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ipa:
+    name: IPA sin firmar
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh Tools/xcode26.sh
+      - run: sh Tools/xcodegen.sh
+      - name: Compilar
+        run: |
+          if ! xcodebuild archive -project Pulso.xcodeproj -scheme Pulso -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath build/Pulso.xcarchive \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" > ipa.log 2>&1; then
+            grep -E "error:" ipa.log | sort -u | head -n 100
+            tail -n 30 ipa.log
+            exit 1
+          fi
+      - name: Empaquetar
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Pulso.xcarchive/Products/Applications/Pulso.app build/Payload/
+          cd build
+          zip -qry Pulso.ipa Payload
+          ls -lh Pulso.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulso-ipa
+          path: build/Pulso.ipa
+          retention-days: 14
+
+  # Apart from the build, so only this job can write to the repository
+  publicar:
+    name: Publicar para SideStore
+    needs: [tests, capturas, ipa]
+    if: inputs.publicar && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: v0.1.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+      NOTES: ${{ inputs.novedades }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pulso-ipa
+      - name: Escribir la lista de SideStore
+        run: |
+          if [ -z "$NOTES" ]; then NOTES=$(git log -1 --format=%s); fi
+          printf '%s\n' "$NOTES" > notes.md
+          python3 Tools/make_source.py Pulso.ipa --repo "$GITHUB_REPOSITORY" --tag "$TAG" --notes "$NOTES" --out apps.json
+      - name: Publicar la versión
+        run: |
+          # SideStore reads the source of the latest release: an older run must not take that place from a newer one
+          NEWEST=$( (gh release list --limit 100 --json tagName --jq '.[].tagName'; echo "$TAG") | grep '^v' | sort -V | tail -n 1)
+          LATEST=false
+          if [ "$NEWEST" = "$TAG" ]; then LATEST=true; fi
+          gh release create "$TAG" Pulso.ipa apps.json --target "$GITHUB_SHA" --title "Pulso ${TAG#v}" \
+            --notes-file notes.md --latest="$LATEST"
