@@ -70,10 +70,14 @@ jobs:
           retention-days: 14
 
   capturas:
-    name: Capturas
+    name: Capturas (${{ matrix.aspecto }})
     if: ${{ !startsWith(github.ref_name, 'trabajo/nucleo') }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        aspecto: [claro, oscuro, grande]
     steps:
       - uses: actions/checkout@v4
       - run: sh Tools/xcode26.sh
@@ -91,11 +95,11 @@ jobs:
       - name: Capturar
         env:
           PANTALLAS: ${{ inputs.pantallas }}
-        run: sh Tools/capturas.sh build/sim/Build/Products/Debug-iphonesimulator/Pulso.app build/capturas
+        run: sh Tools/capturas.sh build/sim/Build/Products/Debug-iphonesimulator/Pulso.app build/capturas ${{ matrix.aspecto }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: capturas
+          name: capturas-${{ matrix.aspecto }}
           path: build/capturas
           if-no-files-found: ignore
           retention-days: 14

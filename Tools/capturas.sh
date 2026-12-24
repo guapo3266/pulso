@@ -1,9 +1,11 @@
 #!/bin/sh
-# Screenshots of the app with made-up data (-demo): every screen in light and dark, the main ones with large text.
-#   sh Tools/capturas.sh Pulso.app output-folder
+# Screenshots of the app with made-up data (-demo): every screen in light (claro) and dark (oscuro), the main ones with
+# large text (grande). Without the last word, all three.
+#   sh Tools/capturas.sh Pulso.app output-folder [claro|oscuro|grande]
 set -e
 APP="$1"
 OUT="$2"
+LOOKS="${3:-claro oscuro grande}"
 ID=io.github.guapo3266.pulso
 mkdir -p "$OUT"
 
@@ -29,12 +31,14 @@ shot() { # name, screen
 
 # PANTALLAS: only these, to look at a change
 SCREENS="${PANTALLAS:-hoy hoy-abajo sueno sueno-abajo pulsera pulsera-abajo pulsera-sonando pulsera-liberada ajustes ajustes-nuevos alarmas alarmas-vacia alarma caratulas caratula-foto caratula-instalando entrenamientos entrenamiento emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error}"
-for SCREEN in $SCREENS; do shot "$SCREEN-claro" "$SCREEN"; done
-xcrun simctl ui "$DEVICE" appearance dark
-for SCREEN in $SCREENS; do shot "$SCREEN-oscuro" "$SCREEN"; done
-xcrun simctl ui "$DEVICE" appearance light
-xcrun simctl ui "$DEVICE" content_size accessibility-large
-for SCREEN in hoy sueno pulsera pulsera-abajo ajustes alarmas alarma caratulas caratula-foto entrenamientos entrenamiento pasos emparejar-cuenta en-vivo; do
-  case " $SCREENS " in *" $SCREEN "*) shot "$SCREEN-grande" "$SCREEN" ;; esac
+LARGE="hoy sueno pulsera pulsera-abajo ajustes alarmas alarma caratulas caratula-foto entrenamientos entrenamiento pasos emparejar-cuenta en-vivo"
+for LOOK in $LOOKS; do
+  case $LOOK in oscuro) MODE=dark ;; *) MODE=light ;; esac
+  case $LOOK in grande) SIZE=accessibility-large ;; *) SIZE=large ;; esac
+  xcrun simctl ui "$DEVICE" appearance $MODE
+  xcrun simctl ui "$DEVICE" content_size $SIZE
+  for SCREEN in $SCREENS; do
+    case "$LOOK $LARGE " in grande*" $SCREEN "*|claro*|oscuro*) shot "$SCREEN-$LOOK" "$SCREEN" ;; esac
+  done
 done
 ls "$OUT" | wc -l
