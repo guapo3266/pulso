@@ -56,6 +56,11 @@ final class BandLink: NSObject {
 
     // Called when a sync brought something new
     @ObservationIgnored var onHistoryChange: () -> Void = {}
+    // The band is connected and read. True when it was paired again: what was chosen here may no longer be in it.
+    @ObservationIgnored var onReady: (Bool) -> Void = { _ in }
+    // The band looks for the phone, or no longer does
+    @ObservationIgnored var onFindPhone: (Bool) -> Void = { _ in }
+    @ObservationIgnored var onWeatherWanted: () -> Void = {}
 
     @ObservationIgnored private let store: HistoryStore
     @ObservationIgnored private let policy = ConnectionPolicy()
@@ -131,6 +136,7 @@ final class BandLink: NSObject {
         if state != .noBand {
             hasPaired = true
             info = BandInfo(model: "NOR-B29", name: "HUAWEI Band 10", firmware: "5.0.0.167")
+            capabilities = .demo
             battery = 76
             lastSync = Date().addingTimeInterval(-240)
         }
@@ -168,6 +174,8 @@ final class BandLink: NSObject {
         session.onPairingStage = { [weak self] in self?.state = .pairing($0) }
         session.onHeartRate = { [weak self] in self?.received($0) }
         session.onHeartRateStuck = { [weak self] in self?.renewLinkForSensor() }
+        session.onFindPhone = { [weak self] in self?.onFindPhone($0) }
+        session.onWeatherWanted = { [weak self] in self?.onWeatherWanted() }
         session.onFileOffered = { [weak self] offer in
             // The band has a new night: read it the usual way. An offer that comes too late for the reading that asked
             // for it lands here too, and must not start one reading after another.
@@ -251,7 +259,7 @@ final class BandLink: NSObject {
         saveLog()
     }
 
-    private func note(_ kind: LogKind, _ text: String) { log.append(kind, text) }
+    func note(_ kind: LogKind, _ text: String) { log.append(kind, text) }
 
     // MARK: - Choosing a band
 
@@ -521,6 +529,7 @@ final class BandLink: NSObject {
             if isFirst || hasOffer || syncProblem != nil || isSyncOld || (isVisible && isUnfinished) {
                 try await readHistory(filesEvery: isFirst || hasOffer || isVisible ? 0 : 7200)
             }
+            onReady(!hasKey)
         }, failed: { [self] in pairingFailed($0) })
     }
 
@@ -677,6 +686,21 @@ final class BandLink: NSObject {
                 if let level = try? await self.session.battery() { self.save(battery: level) }
             }
         }
+    }
+
+    // What the person tells the band, apart from the reading
+    func perform<T>(_ work: (HuaweiSession) async throws -> T) async throws -> T {
+        guard state == .ready else { throw HuaweiSessionError.disconnected }
+        do {
+            return try await work(session)
+        } catch {
+            note(.error, "\(error)")
+            throw error
+        }
+    }
+
+    func tell(_ work: (HuaweiSession) -> Void) {
+        if state == .ready { work(session) }
     }
 
     func sync() {
@@ -955,21 +979,5 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
             case .failure(let error): note(.error, "\(error)")
             }
         }
-    }
-}
-
-// Time to finish after the app leaves the screen. Given back when iOS asks for it, or iOS would close the app.
-@MainActor
-private final class BackgroundTime {
-    private var id = UIBackgroundTaskIdentifier.invalid
-
-    init(_ name: String) {
-        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
-    }
-
-    func end() {
-        guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
-        id = .invalid
     }
 }

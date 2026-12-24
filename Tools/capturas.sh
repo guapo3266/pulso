@@ -14,7 +14,7 @@ xcrun simctl boot "$DEVICE" || true
 xcrun simctl bootstatus "$DEVICE" -b > /dev/null
 xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 xcrun simctl install "$DEVICE" "$APP"
-xcrun simctl privacy "$DEVICE" grant bluetooth-peripheral "$ID" 2>/dev/null || true
+for SERVICE in bluetooth-peripheral location; do xcrun simctl privacy "$DEVICE" grant $SERVICE "$ID" 2>/dev/null || true; done
 
 shot() { # name, screen
   xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "(es)" -AppleLocale es_ES > /dev/null
@@ -22,11 +22,11 @@ shot() { # name, screen
   xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
 }
 
-SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-liberada emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
+SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-abajo pulsera-sonando pulsera-liberada ajustes ajustes-nuevos alarmas alarmas-vacia alarma emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
 for SCREEN in $SCREENS; do shot "$SCREEN-claro" "$SCREEN"; done
 xcrun simctl ui "$DEVICE" appearance dark
 for SCREEN in $SCREENS; do shot "$SCREEN-oscuro" "$SCREEN"; done
 xcrun simctl ui "$DEVICE" appearance light
 xcrun simctl ui "$DEVICE" content_size accessibility-large
-for SCREEN in hoy sueno pulsera pasos emparejar-cuenta en-vivo; do shot "$SCREEN-grande" "$SCREEN"; done
+for SCREEN in hoy sueno pulsera pulsera-abajo ajustes alarmas alarma pasos emparejar-cuenta en-vivo; do shot "$SCREEN-grande" "$SCREEN"; done
 ls "$OUT" | wc -l

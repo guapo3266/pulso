@@ -24,7 +24,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSBluetoothAlwaysUsageDescription: Para leer tu pulsera.
-        UIBackgroundModes: [bluetooth-central]
+        NSLocationWhenInUseUsageDescription: Para el clima de la pulsera.
+        NSLocationDefaultAccuracyReduced: true
+        # audio: the sound of a phone that the band is looking for
+        UIBackgroundModes: [bluetooth-central, audio]
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
@@ -33,7 +36,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.guapo3266.pulso
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"

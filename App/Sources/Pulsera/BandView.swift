@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BandView: View {
     @Environment(BandLink.self) private var link
+    @Environment(BandControls.self) private var controls
     @State private var isForgetting = false
 
     private var name: String { link.info?.name ?? "Pulsera" }
@@ -19,6 +20,7 @@ struct BandView: View {
     private var content: some View {
         VStack(spacing: 12) {
             band.padding(.vertical, 24)
+            BandRows()
             logRow
             forgetRow
         }
@@ -29,7 +31,7 @@ struct BandView: View {
 
     private var band: some View {
         VStack(spacing: 24) {
-            BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
+            BandDrawing(face: controls.isFinding ? .ringing : link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
             switch link.state {
             case .ready: ready
             case .connecting: searching

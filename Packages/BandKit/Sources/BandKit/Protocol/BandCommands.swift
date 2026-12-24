@@ -38,6 +38,8 @@ struct BandCapabilities: Codable, Equatable {
         static let differentAccount = 172
         static let reverseCapabilities = 182
         static let findBand = 79
+        static let appConfig = 83
+        static let ultraviolet = 47
     }
 
     func supports(_ service: UInt8, _ command: UInt8) -> Bool { commands[service]?.contains(command) == true }

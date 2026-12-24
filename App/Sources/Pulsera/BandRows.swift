@@ -1,0 +1,155 @@
+import SwiftUI
+
+// What the band can be told. What it cannot do is not here.
+struct BandRows: View {
+    @Environment(BandLink.self) private var link
+    @Environment(BandControls.self) private var controls
+
+    private var isReady: Bool { link.state == .ready }
+
+    var body: some View {
+        if let can = link.capabilities, can.hasAlarms || can.hasWeather || can.canBeFound || !can.settings.isEmpty {
+            VStack(spacing: 0) {
+                Group(subviews: rows(can)) { rows in
+                    ForEach(rows) { row in
+                        row
+                        if row.id != rows.last?.id { Divider().padding(.leading, 54) }
+                    }
+                }
+            }
+            .card(padding: 0)
+            .task(id: isReady) { if isReady { await controls.loadAlarms() } }
+        }
+    }
+
+    @ViewBuilder private func rows(_ can: BandCapabilities) -> some View {
+        if can.hasAlarms {
+            NavigationLink { AlarmsView() } label: {
+                BandRow("Alarmas", icon: "alarm.fill", color: .orange, isLink: true) {
+                    if let next = controls.nextAlarm { Text(next, format: .dateTime.hour().minute()) }
+                }
+            }
+            .needsBand(isReady)
+        }
+        if can.hasWeather { WeatherRow() }
+        if !can.settings.isEmpty {
+            NavigationLink { BandSettingsView() } label: { BandRow("Ajustes", icon: "gearshape.fill", color: .gray, isLink: true) {} }
+                .needsBand(isReady)
+        }
+        if can.canBeFound {
+            Button { controls.find(!controls.isFinding) } label: {
+                BandRow(controls.isFinding ? "Parar" : "Hacer sonar", icon: "bell.and.waves.left.and.right.fill", color: .action, isLink: false) {}
+            }
+            .needsBand(isReady)
+        }
+    }
+}
+
+private extension View {
+    func needsBand(_ isReady: Bool) -> some View {
+        buttonStyle(BandRowStyle()).disabled(!isReady).opacity(isReady ? 1 : 0.4)
+    }
+}
+
+private struct BandRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background(configuration.isPressed ? Color.primary.opacity(0.08) : .clear)
+    }
+}
+
+private struct BandRow<Detail: View>: View {
+    let name: String
+    let icon: String
+    let color: Color
+    let isLink: Bool
+    @ViewBuilder let detail: Detail
+    @ScaledMetric private var iconWidth: CGFloat = 26
+
+    init(_ name: String, icon: String, color: Color, isLink: Bool, @ViewBuilder detail: () -> Detail) {
+        self.name = name
+        self.icon = icon
+        self.color = color
+        self.isLink = isLink
+        self.detail = detail()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(color).frame(width: iconWidth)
+            Text(name)
+            Spacer(minLength: 8)
+            detail.foregroundStyle(.secondary).lineLimit(1)
+            if isLink {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 54)
+        .contentShape(.rect)
+    }
+}
+
+private struct WeatherRow: View {
+    @Environment(BandControls.self) private var controls
+    @Environment(\.openURL) private var openURL
+    @ScaledMetric private var iconWidth: CGFloat = 26
+
+    private var weather: WeatherFeed { controls.weather }
+
+    var body: some View {
+        @Bindable var weather = weather
+        Toggle(isOn: Binding { weather.isOn } set: { weather.turn($0) }) {
+            HStack(spacing: 12) {
+                Image(systemName: weather.forecast?.sky.icon ?? "cloud.sun.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .foregroundStyle(.gray)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: iconWidth)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Clima")
+                    if let now {
+                        Text(now).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 54)
+        .animation(.smooth, value: weather.forecast)
+        .alert("Pulso no puede ver tu ubicación", isPresented: $weather.isDenied) {
+            Button("Abrir Ajustes") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    private var now: String? {
+        guard weather.isOn else { return nil }
+        if let problem = weather.problem { return problem }
+        guard let forecast = weather.forecast else { return nil }
+        let degrees = Measurement(value: Double(forecast.temperature), unit: UnitTemperature.celsius)
+            .formatted(.measurement(width: .narrow, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0))))
+        return forecast.place.isEmpty ? degrees : degrees + " · " + forecast.place
+    }
+}
+
+extension Sky {
+    var icon: String {
+        switch self {
+        case .sunny: "sun.max.fill"
+        case .cloudy, .unknown: "cloud.sun.fill"
+        case .overcast: "cloud.fill"
+        case .showers: "cloud.sun.rain.fill"
+        case .thunder: "cloud.bolt.rain.fill"
+        case .thunderAndHail: "cloud.hail.fill"
+        case .lightRain: "cloud.drizzle.fill"
+        case .rain: "cloud.rain.fill"
+        case .heavyRain, .rainStorm: "cloud.heavyrain.fill"
+        case .flurries, .lightSnow, .snow, .heavySnow: "cloud.snow.fill"
+        case .fog: "cloud.fog.fill"
+        case .freezingRain: "cloud.sleet.fill"
+        }
+    }
+}

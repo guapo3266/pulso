@@ -5,6 +5,7 @@ import Observation
 final class AppModel {
     let store: HistoryStore
     let link: BandLink
+    let controls: BandControls
 
     // Goes up when the history changes. Screens load with .task(id: model.revision).
     private(set) var revision = 0
@@ -12,6 +13,7 @@ final class AppModel {
     init(store: HistoryStore, link: BandLink) {
         self.store = store
         self.link = link
+        controls = BandControls(link: link)
         link.onHistoryChange = { [weak self] in self?.revision += 1 }
     }
 

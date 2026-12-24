@@ -58,7 +58,8 @@ final class FakeBand {
     var commands: [UInt8: [UInt8]] = [
         0x01: [0x04, 0x07, 0x08, 0x09, 0x0A, 0x30, 0x31, 0x35, 0x37],
         0x07: [0x01, 0x03, 0x0A, 0x16, 0x17, 0x24],
-        0x08: [0x01, 0x02, 0x03],
+        0x08: [0x01, 0x03],
+        0x0F: [0x01, 0x05, 0x06, 0x08, 0x0A],
         0x19: [0x01],
         0x1A: [0x01, 0x05, 0x06],
         0x20: [0x01, 0x09],
@@ -108,6 +109,11 @@ final class FakeBand {
     }
 
     var files: [File] = []
+
+    // The alarms it holds, each as it travels
+    var alarms: [[UInt8]] = []
+    // When the weather it was last told is from
+    private(set) var weatherTime: Int?
 
     // MARK: - What a test can look at
 
@@ -333,6 +339,28 @@ final class FakeBand {
         case (0x07, 0x0B), (0x07, 0x0D):
             guard let index = tags.inside(0x81)?.number(0x02), records.indices.contains(index) else { return complaints.append("no such record") }
             send(0x07, message.command, records[index])
+
+        case (0x08, 0x03):
+            send(0x08, 0x03, Wire.tlv([0x81: alarms.reduce([]) { $0 + Wire.tlv([0x82: $1]) }]))
+        case (0x08, 0x01):
+            alarms = (tags.inside(0x81)?.items ?? []).filter { $0.tag == 0x82 }.map(\.value).filter { Tags($0)?[0x05] != nil }
+            sendSuccess(message)
+
+        case (0x0F, 0x02): send(0x0F, 0x02, Wire.tlv([0x01: [0x7B]]))
+        case (0x0F, 0x06): send(0x0F, 0x06, Wire.tlv([0x01: [0x00, 0x07]]))
+        case (0x0F, 0x0A): send(0x0F, 0x0A, Wire.tlv([0x01: [0, 0, 0, 0x03]]))
+        case (0x0F, 0x09): send(0x0F, 0x09, Wire.tlv([0x7F: Wire.be(0x186A3, 4)]))
+        case (0x0F, 0x01):
+            weatherTime = tags.number(0x0C)
+            sendSuccess(message)
+        case (0x0F, 0x08):
+            // Each day has to be the time of the weather plus whole days (FINDINGS.md)
+            let days = (tags.inside(0x90)?.items ?? []).compactMap { Tags($0.value)?.number(0x12) }
+            let isRight = weatherTime.map { start in days == days.indices.map { start + $0 * 86400 } } ?? false
+            isRight ? sendSuccess(message) : send(0x0F, 0x08, Wire.tlv([0x7F: Wire.be(0x1C139, 4)]))
+
+        // It does as it is told and says nothing
+        case (0x37, 0x01), (0x0B, 0x02): break
 
         case (0x2C, _): fileService(message)
         default: sendSuccess(message)

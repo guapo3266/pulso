@@ -114,6 +114,9 @@ final class HuaweiSession {
     var onPairingStage: ((PairingStage) -> Void)?
     // Files the band offers by itself (0x2C/0x07) while nobody is waiting for one, e.g. a night that just ended
     var onFileOffered: ((FileDownload.Offer) -> Void)?
+    // The band looks for the phone, or no longer does
+    var onFindPhone: ((Bool) -> Void)?
+    var onWeatherWanted: (() -> Void)?
 
     let fileOffers: Mailbox<FileDownload.Offer>
     let fileBlocks: Mailbox<FileDownload.Block>
@@ -127,6 +130,7 @@ final class HuaweiSession {
     var heartRateClosing: HeartRateStream.Closing?
 
     private var sentConnectStatus = false
+    private var heardParties: Set<String> = []
 
     let identity: BandIdentityStore
     private let writeFrame: ([UInt8]) -> Void
@@ -153,6 +157,7 @@ final class HuaweiSession {
         isPaired = false
         sessionKey = nil
         sentConnectStatus = false
+        heardParties = []
         activeFile = nil
         heartRateClosing = nil
         lastActivity = .distantPast
@@ -232,9 +237,21 @@ final class HuaweiSession {
         case (0x01, PermissionCheck.commandId):
             guard let reply = packet.tlv.flatMap(PermissionCheck.reply) else { return }
             send(0x01, PermissionCheck.commandId, reply)
+        case (FindPhone.serviceId, FindPhone.callCommand):
+            if let tlv = packet.tlv { onFindPhone?(FindPhone.isCalling(tlv)) }
+        case (BandWeather.serviceId, BandWeather.Command.request):
+            if packet.resultCode == BandWeather.wanted { onWeatherWanted?() }
+        case (DataSync.serviceId, _):
+            heard(packet)
         default:
             break
         }
+    }
+
+    // Once per connection for each pair of apps: it may repeat itself every few seconds
+    private func heard(_ packet: HuaweiPacket) {
+        guard let parties = packet.tlv.flatMap(DataSync.parties), heardParties.insert(parties).inserted else { return }
+        log(.info, name(packet.serviceId, packet.commandId) + ": " + parties)
     }
 
     private func name(_ service: UInt8, _ command: UInt8) -> String { String(format: "%02X/%02X", service, command) }

@@ -20,13 +20,17 @@ struct PulsoApp: App {
             content
                 .environment(model)
                 .environment(model.link)
+                .environment(model.controls)
         }
         .onChange(of: phase) {
             switch phase {
             case .active:
                 model.link.appBecameActive()
+                model.controls.appBecameActive()
                 Task { await model.rereadSleep() }
-            case .background: model.link.appWentToBackground()
+            case .background:
+                model.controls.appWentToBackground()
+                model.link.appWentToBackground()
             default: break
             }
         }
@@ -45,11 +49,21 @@ struct RootView: View {
     enum Section: Hashable { case today, sleep, band }
 
     @Environment(BandLink.self) private var link
+    @Environment(BandControls.self) private var controls
     @State private var section: Section
 
     init(_ section: Section = .today) { _section = State(initialValue: section) }
 
     var body: some View {
+        @Bindable var controls = controls
+        content
+            .alert("Tu pulsera te busca", isPresented: Binding { controls.isCalled } set: { if !$0 { controls.found() } }) {
+                Button("Parar") { controls.found() }
+            }
+            .alert("La pulsera no guardó el cambio", isPresented: $controls.hasFailed) {}
+    }
+
+    @ViewBuilder private var content: some View {
         if link.hasPaired {
             TabView(selection: $section) {
                 Tab("Hoy", systemImage: "heart.text.square", value: .today) { NavigationStack { TodayView() } }

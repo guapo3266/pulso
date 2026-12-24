@@ -8,6 +8,7 @@ struct BandDrawing: View {
         case progress(Double?)
         case confirm        // it is waiting for a tap on its own screen
         case away           // left to Huawei Health
+        case ringing
         case problem
     }
 
@@ -78,6 +79,9 @@ struct BandDrawing: View {
                 .symbolEffect(.pulse.wholeSymbol, options: .repeating, isActive: !reduceMotion)
         case .away:
             symbol("arrow.up.forward")
+        case .ringing:
+            symbol("bell.and.waves.left.and.right.fill")
+                .symbolEffect(.wiggle, options: .repeating, isActive: !reduceMotion)
         case .problem:
             symbol("exclamationmark")
         }
@@ -109,6 +113,7 @@ struct BandDrawing: View {
         case .progress(let fraction): fraction.map { "Sincronizando, \(Int($0 * 100)) por ciento" } ?? "En curso"
         case .confirm: "Esperando en la pulsera"
         case .away: "Liberada"
+        case .ringing: "Sonando"
         case .problem: "Con un problema"
         }
     }
