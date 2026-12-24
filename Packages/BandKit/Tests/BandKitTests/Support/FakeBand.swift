@@ -383,6 +383,8 @@ final class FakeBand {
         case (0x08, 0x01):
             alarms = (tags.inside(0x81)?.items ?? []).filter { $0.tag == 0x82 }.map(\.value).filter { Tags($0)?[0x05] != nil }
             sendSuccess(message)
+            // What a real one does: it asks for the holidays again
+            send(0x08, 0x08, Wire.tlv([0x01: [1]]))
 
         case (0x0F, 0x02): send(0x0F, 0x02, Wire.tlv([0x01: [0x7B]]))
         case (0x0F, 0x06): send(0x0F, 0x06, Wire.tlv([0x01: [0x00, 0x07]]))

@@ -67,6 +67,7 @@ final class BandLink: NSObject {
     // The band looks for the phone, or no longer does
     @ObservationIgnored var onFindPhone: (Bool) -> Void = { _ in }
     @ObservationIgnored var onWeatherWanted: () -> Void = {}
+    @ObservationIgnored var onAlarmsChanged: () -> Void = {}
 
     @ObservationIgnored private let store: HistoryStore
     @ObservationIgnored private let policy = ConnectionPolicy()
@@ -184,6 +185,7 @@ final class BandLink: NSObject {
         session.onHeartRateStuck = { [weak self] in self?.renewLinkForSensor() }
         session.onFindPhone = { [weak self] in self?.onFindPhone($0) }
         session.onWeatherWanted = { [weak self] in self?.onWeatherWanted() }
+        session.onAlarmsChanged = { [weak self] in self?.onAlarmsChanged() }
         session.onFileOffered = { [weak self] offer in
             // The band has a new night: read it the usual way. An offer that comes too late for the reading that asked
             // for it lands here too, and must not start one reading after another.

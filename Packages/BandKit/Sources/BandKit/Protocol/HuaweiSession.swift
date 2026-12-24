@@ -129,6 +129,8 @@ final class HuaweiSession {
     // The band looks for the phone, or no longer does
     var onFindPhone: ((Bool) -> Void)?
     var onWeatherWanted: (() -> Void)?
+    // Changed on its screen or from here
+    var onAlarmsChanged: (() -> Void)?
 
     let fileOffers: Mailbox<FileDownload.Offer>
     let fileBlocks: Mailbox<FileDownload.Block>
@@ -150,7 +152,7 @@ final class HuaweiSession {
     var heartRateClosing: HeartRateStream.Closing?
 
     private var sentConnectStatus = false
-    private var heardParties: Set<String> = []
+    private var notedOnce: Set<String> = []
 
     let identity: BandIdentityStore
     private let writeFrame: ([UInt8]) -> Void
@@ -178,7 +180,7 @@ final class HuaweiSession {
         isPaired = false
         sessionKey = nil
         sentConnectStatus = false
-        heardParties = []
+        notedOnce = []
         activeFile = nil
         heartRateClosing = nil
         lastActivity = .distantPast
@@ -276,6 +278,9 @@ final class HuaweiSession {
             guard packet.resultCode == nil else { return }
             send(BandWeather.serviceId, BandWeather.Command.request, BandWeather.heard)
             onWeatherWanted?()
+        case (0x08, 0x08):
+            // It asks for the holidays, for alarms that skip them: when it connects and after every change of its alarms
+            onAlarmsChanged?()
         case (DataSync.serviceId, _):
             heard(packet)
         default:
@@ -283,10 +288,14 @@ final class HuaweiSession {
         }
     }
 
-    // Once per connection for each pair of apps: it may repeat itself every few seconds
+    // It may repeat itself every few seconds
     private func heard(_ packet: HuaweiPacket) {
-        guard let parties = packet.tlv.flatMap(DataSync.parties), heardParties.insert(parties).inserted else { return }
-        log(.info, name(packet.serviceId, packet.commandId) + ": " + parties)
+        if let parties = packet.tlv.flatMap(DataSync.parties) { noteOnce(name(packet.serviceId, packet.commandId) + ": " + parties) }
+    }
+
+    // Once per connection
+    func noteOnce(_ text: String) {
+        if notedOnce.insert(text).inserted { log(.info, text) }
     }
 
     private func name(_ service: UInt8, _ command: UInt8) -> String { String(format: "%02X/%02X", service, command) }

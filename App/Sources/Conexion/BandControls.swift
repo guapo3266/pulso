@@ -31,7 +31,7 @@ final class BandControls {
     @ObservationIgnored private var told: [BandAlarm]? {
         didSet { alarmsAreGoodUntil = told.map { min(Date().addingTimeInterval(300), $0.nextTime ?? .distantFuture) } ?? .distantPast }
     }
-    // The band does not say when they change: a while, or until one of them rings and turns itself off
+    // Until the band says that they changed, or one of them rings and turns itself off. A while, in case it does not say it.
     @ObservationIgnored private var alarmsAreGoodUntil = Date.distantPast
     // It rings and could not be told to stop
     @ObservationIgnored private var mustHush = false
@@ -56,6 +56,7 @@ final class BandControls {
         link.onRelease = { [weak self] in self?.hush() ?? false }
         link.onFindPhone = { [weak self] in self?.call($0) }
         link.onWeatherWanted = { [weak self] in self?.weather.wanted() }
+        link.onAlarmsChanged = { [weak self] in self?.alarmsChanged() }
     }
 
 #if DEBUG
@@ -149,6 +150,12 @@ final class BandControls {
         guard link.capabilities?.hasAlarms == true, alarmTask == nil,
               let read = try? await link.perform({ try await $0.alarms() }), alarmTask == nil else { return }
         show(read)
+    }
+
+    // Only what is already on the screen is read again at once. A change from here ends by reading them.
+    private func alarmsChanged() {
+        alarmsAreGoodUntil = .distantPast
+        if alarms != nil, alarmTask == nil { Task { await refreshAlarms() } }
     }
 
     private func show(_ read: [BandAlarm]) {

@@ -72,6 +72,12 @@ extension HuaweiSession {
     func alarms() async throws -> [BandAlarm] {
         let response = try await command(0x08, 0x03, HuaweiTLV().with(0x01), label: "Alarmas")
         guard let list = response.nested(0x81) else { throw HuaweiAuthError.unexpected("alarmas") }
+        // A real Band 10 tells three bytes more than Gadgetbridge knows of
+        let known = 0x03...0x07 as ClosedRange<UInt8>
+        let unknown = list.items.filter { $0.tag != 0x82 } + list.all(0x82).flatMap(\.items).filter { !known.contains($0.tag) }
+        if !unknown.isEmpty {
+            noteOnce("Alarmas, sin conocer: " + Set(unknown.map { String(format: "%02X:%d", $0.tag, $0.value.count) }).sorted().joined(separator: " "))
+        }
         return list.all(0x82).compactMap(BandAlarm.init)
     }
 

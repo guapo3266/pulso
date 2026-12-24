@@ -53,6 +53,39 @@ final class BandAlarmTests: XCTestCase {
         XCTAssertEqual(band.alarms, [])
     }
 
+    func testItSaysWhenTheyChange() async throws {
+        let band = try await makePairedBand()
+        var changes = 0
+        band.session.onAlarmsChanged = { changes += 1 }
+        // On its screen
+        band.send(0x08, 0x08, Wire.tlv([0x01: [1]]))
+        await band.settle()
+        XCTAssertEqual(changes, 1)
+        // From here
+        try await band.session.set([BandAlarm(id: 1, hour: 7, minute: 0)])
+        await band.settle()
+        XCTAssertEqual(changes, 2)
+        // Reading them is not a change, or it would never end
+        _ = try await band.session.alarms()
+        await band.settle()
+        XCTAssertEqual(changes, 2)
+        XCTAssertEqual(band.messages(0x08, 0x08).count, 0)
+        XCTAssertEqual(band.complaints, [])
+    }
+
+    func testWhatIsNotKnownIsWrittenDownOnceWithoutItsValue() async throws {
+        let band = try await makePairedBand()
+        band.alarms = [once + Wire.tlv([0x08: [0x5D]]), school + Wire.tlv([0x08: [0x5D]])]
+        for _ in 0..<2 {
+            let alarms = try await band.session.alarms()
+            XCTAssertEqual(alarms.map(\.id), [4, 1])
+        }
+        XCTAssertEqual(band.rawLog.filter { $0.contains("sin conocer") }.map { $0.hasSuffix("Alarmas, sin conocer: 08:1") }, [true])
+        band.alarms = [school]
+        _ = try await band.session.alarms()
+        XCTAssertEqual(band.rawLog.filter { $0.contains("sin conocer") }.count, 1)
+    }
+
     func testOneWithoutANameGetsOne() {
         XCTAssertEqual(BandAlarm(id: 1, hour: 7, minute: 0).tlv.text(0x07), "Alarma")
     }
