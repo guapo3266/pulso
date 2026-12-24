@@ -18,7 +18,7 @@ struct BandRows: View {
                 }
             }
             .card(padding: 0)
-            .task(id: isReady) { if isReady { await controls.loadAlarms() } }
+            .task(id: isReady) { if isReady { await controls.refreshAlarms() } }
         }
     }
 

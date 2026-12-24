@@ -28,7 +28,11 @@ final class BandControls {
     @ObservationIgnored private var settingTask: Task<Void, Never>?
     // The choices the band took, and its alarms as it last told them
     @ObservationIgnored private var taken: [BandSetting: Bool] = [:]
-    @ObservationIgnored private var told: [BandAlarm]?
+    @ObservationIgnored private var told: [BandAlarm]? {
+        didSet { alarmsAreGoodUntil = told.map { min(Date().addingTimeInterval(300), $0.nextTime ?? .distantFuture) } ?? .distantPast }
+    }
+    // The band does not say when they change: a while, or until one of them rings and turns itself off
+    @ObservationIgnored private var alarmsAreGoodUntil = Date.distantPast
     // It rings and could not be told to stop
     @ObservationIgnored private var mustHush = false
 
@@ -82,8 +86,7 @@ final class BandControls {
 
     func appBecameActive() {
         weather.refresh()
-        // One may have rung or been changed on the band meanwhile
-        if alarms != nil { Task { await loadAlarms() } }
+        if alarms != nil { Task { await refreshAlarms() } }
     }
 
     func appWentToBackground() {
@@ -135,7 +138,12 @@ final class BandControls {
 
     private struct ChangedOnTheBand: Error {}
 
-    var nextAlarm: Date? { alarms?.compactMap { $0.next(after: Date()) }.min() }
+    var nextAlarm: Date? { alarms?.nextTime }
+
+    // Not at every look at the app: iOS makes it active after each notification too
+    func refreshAlarms() async {
+        if Date() >= alarmsAreGoodUntil { await loadAlarms() }
+    }
 
     func loadAlarms() async {
         guard link.capabilities?.hasAlarms == true, alarmTask == nil,
@@ -267,6 +275,10 @@ final class BandControls {
         isCalled = false
         ringer.stop()
     }
+}
+
+private extension [BandAlarm] {
+    var nextTime: Date? { compactMap { $0.next(after: Date()) }.min() }
 }
 
 extension BandCapabilities {
