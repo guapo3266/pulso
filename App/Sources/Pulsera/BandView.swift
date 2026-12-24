@@ -9,7 +9,11 @@ struct BandView: View {
             Section {
                 VStack(spacing: 24) {
                     BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
-                    if link.state == .ready { ready } else { BandRecovery() }
+                    switch link.state {
+                    case .ready: ready
+                    case .connecting: searching
+                    default: BandRecovery()
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 8)
@@ -43,8 +47,8 @@ struct BandView: View {
                 Label("No se pudo leer: \(problem.lowercased())", systemImage: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
                     .multilineTextAlignment(.center)
-            } else if let lastSync = link.lastSync {
-                TimelineView(.everyMinute) { _ in LastSync(date: lastSync) }
+            } else {
+                lastSync
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }
@@ -53,10 +57,28 @@ struct BandView: View {
         }
     }
 
+    // Pulso takes the band as soon as it is near: this is the way to leave it to Huawei Health before that
+    private var searching: some View {
+        VStack(spacing: 24) {
+            lastSync
+            release
+        }
+    }
+
+    @ViewBuilder private var lastSync: some View {
+        if let lastSync = link.lastSync {
+            TimelineView(.everyMinute) { _ in LastSync(date: lastSync) }
+        }
+    }
+
     @ViewBuilder private var actions: some View {
         Button { link.sync() } label: { Text("Sincronizar").frame(minWidth: 110) }
             .mainAction()
             .disabled(link.isSyncing)
+        release
+    }
+
+    private var release: some View {
         Button { link.release() } label: { Text("Liberar").frame(minWidth: 110) }
             .buttonStyle(.glass)
             .controlSize(.large)

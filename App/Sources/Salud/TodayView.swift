@@ -129,8 +129,6 @@ private struct SleepCard: View {
             .card()
         }
         .buttonStyle(CardButtonStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Sueño")
         .accessibilityValue([night.asleepMinutes.spokenMinutes, day?.fromToday].compactMap { $0 }.joined(separator: ", "))
     }
@@ -161,8 +159,6 @@ private struct MetricCard: View {
             .card()
         }
         .buttonStyle(CardButtonStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(metric.name)
         .accessibilityValue([metric.spoken(latest), history.resting.map { "en reposo, \($0)" }, day?.fromToday].compactMap { $0 }.joined(separator: ", "))
     }

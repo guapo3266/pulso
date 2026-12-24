@@ -14,7 +14,12 @@ struct MetricChart: View {
             if let usual = history.usual { usualBand(usual) }
             if history.shape == .line, let resting = history.resting { restingLine(resting) }
             if let selected, history.shape != .bars, history.shape != .ranges { cursor(selected) }
-            ForEach(history.points) { mark($0) }
+            if history.shape == .line {
+                line
+                ForEach(history.loners) { dot($0, size: 12) }
+            } else {
+                ForEach(history.points) { mark($0) }
+            }
             if let end = isCompact ? history.points.last : selected, history.shape == .line { dot(end, size: 60) }
         }
         .chartXScale(domain: history.interval.start...history.interval.end)
@@ -31,8 +36,7 @@ struct MetricChart: View {
         switch history.shape {
         case .bars: bar(point)
         case .ranges: capsule(point)
-        case .line: line(point)
-        case .dots: dot(point, size: isCompact ? 18 : 44).opacity(faded(point) ? 0.35 : 1)
+        case .line, .dots: dot(point, size: isCompact ? 18 : 44).opacity(faded(point) ? 0.35 : 1)
         case .nights: night(point)
         }
     }
@@ -61,16 +65,11 @@ struct MetricChart: View {
         }
     }
 
-    @ChartContentBuilder
-    private func line(_ point: MetricHistory.Point) -> some ChartContent {
-        if history.loners.contains(point.id) {
-            dot(point, size: 12)
-        } else {
-            LineMark(x: .value("Hora", point.time.start), y: .value("Pulso", point.value), series: .value("Tramo", point.stretch))
-                .foregroundStyle(color)
-                .lineStyle(StrokeStyle(lineWidth: isCompact ? 1.5 : 2, lineCap: .round, lineJoin: .round))
-                .interpolationMethod(.monotone)
-        }
+    // One mark for the whole day: a reading a minute makes too many for one each
+    private var line: some ChartContent {
+        LinePlot(history.points, x: .value("Hora", \.id), y: .value("Pulso", \.value), series: .value("Tramo", \.stretch))
+            .foregroundStyle(color)
+            .lineStyle(StrokeStyle(lineWidth: isCompact ? 1.5 : 2, lineCap: .round, lineJoin: .round))
     }
 
     @ChartContentBuilder
@@ -145,14 +144,14 @@ struct MetricChart: View {
         }
     }
 
-    private var line: StrokeStyle { StrokeStyle(lineWidth: 0.5) }
+    private var hairline: StrokeStyle { StrokeStyle(lineWidth: 0.5) }
 
     @AxisContentBuilder
     private var timeAxis: some AxisContent {
         switch history.range {
         case .day:
             AxisMarks(values: .stride(by: .hour, count: 6)) {
-                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
                 AxisValueLabel(format: .dateTime.hour(), anchor: .topLeading)
             }
         case .week:
@@ -161,7 +160,7 @@ struct MetricChart: View {
             }
         case .month:
             AxisMarks(values: .stride(by: .day, count: 7)) { week in
-                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
                 // The two days left at the end have no room for theirs
                 if week.index < 4 { AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: .topLeading) }
             }
@@ -174,17 +173,17 @@ struct MetricChart: View {
         case .stress:
             // Where one level ends and the next begins
             AxisMarks(position: .trailing, values: [0, 30, 60, 80]) {
-                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
                 AxisValueLabel()
             }
         case .oxygen:
             AxisMarks(position: .trailing, values: .stride(by: 5)) {
-                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
                 AxisValueLabel()
             }
         default:
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
-                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
                 AxisValueLabel()
             }
         }

@@ -38,7 +38,7 @@ struct MetricHistory: Equatable {
     var resting: Int?
     var usual: ClosedRange<Int>?
     // Readings with no other within reach: a line cannot show them
-    var loners: Set<Date> = []
+    var loners: [Point] = []
 
     var shape: Shape {
         switch (metric, range) {
@@ -103,7 +103,7 @@ struct MetricHistory: Equatable {
                 let gap = points[i].time.start.timeIntervalSince(points[i - 1].time.start)
                 points[i].stretch = points[i - 1].stretch + (gap > Self.longestGap ? 1 : 0)
             }
-            loners = Set(Dictionary(grouping: points, by: \.stretch).values.filter { $0.count == 1 }.map { $0[0].id })
+            loners = Dictionary(grouping: points, by: \.stretch).values.filter { $0.count == 1 }.flatMap { $0 }
             resting = day?.restingHeartRate
             latest = points.last?.value
         case .oxygen:
