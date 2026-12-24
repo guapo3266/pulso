@@ -4,22 +4,27 @@ struct BandView: View {
     @Environment(BandLink.self) private var link
     @State private var isForgetting = false
 
+    private var name: String { link.info?.name ?? "Pulsera" }
+    private var isReady: Bool { link.state == .ready }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                band.padding(.vertical, 24)
-                logRow
-                forgetRow
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
-            .animation(.smooth, value: link.state)
+        ScrollView { content }
+            .frame(maxWidth: .infinity)
+            .background(Color.backdrop)
+            .navigationTitle(name)
+            .navigationBarTitleDisplayMode(.inline)
+            .sensoryFeedback(trigger: isReady) { _, isReady in isReady ? .success : nil }
+    }
+
+    private var content: some View {
+        VStack(spacing: 12) {
+            band.padding(.vertical, 24)
+            logRow
+            forgetRow
         }
-        .frame(maxWidth: .infinity)
-        .background(Color.backdrop)
-        .navigationTitle(link.info?.name ?? "Pulsera")
-        .navigationBarTitleDisplayMode(.inline)
-        .sensoryFeedback(.success, trigger: link.state) { old, new in old != new && new == .ready }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
+        .animation(.smooth, value: link.state)
     }
 
     private var band: some View {
@@ -68,7 +73,7 @@ struct BandView: View {
             if link.accountRejected {
                 VStack(spacing: 12) {
                     Text("La pulsera no aceptó el ID de cuenta").font(.headline).multilineTextAlignment(.center)
-                    Button("Corregir") { link.chooseAgain() }.buttonStyle(.glass)
+                    Button("Corregir") { link.chooseAgain() }.buttonStyle(.glass).controlSize(.large).fontWeight(.semibold)
                 }
             } else if let problem = link.syncProblem {
                 Label("No se pudo leer: \(problem.lowercased())", systemImage: "exclamationmark.triangle.fill")
