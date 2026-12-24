@@ -282,4 +282,20 @@ final class FileDownloadTests: XCTestCase {
             assertNotComplete(band)
         }
     }
+
+    // Between two messages nobody is waiting: the loss of the connection must not go by unheard
+    func testAMailboxRemembersAFailureUntilItIsRead() async throws {
+        let box = Mailbox<Int>()
+        box.push(1)
+        box.fail(HuaweiSessionError.disconnected)
+        await XCTAssertThrowsAsync({ _ = try await box.next(timeout: 5) }) { assertDisconnected($0) }
+        box.push(2)
+        let next = try await box.next(timeout: 5)
+        XCTAssertEqual(next, 2)
+        box.fail(HuaweiSessionError.disconnected)
+        box.clear()
+        box.push(3)
+        let last = try await box.next(timeout: 5)
+        XCTAssertEqual(last, 3)
+    }
 }

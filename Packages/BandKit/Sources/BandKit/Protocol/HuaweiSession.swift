@@ -45,6 +45,8 @@ struct BandIdentityStore {
 final class Mailbox<Element> {
     private var items: [Element] = []
     private var waiting: (id: UUID, matches: (Element) -> Bool, continuation: CheckedContinuation<Element?, Error>)?
+    // It failed while the reader was busy with the last one: told at the next
+    private var failure: Error?
     private let timeScale: Double
 
     init(timeScale: Double = 1) { self.timeScale = timeScale }
@@ -60,6 +62,10 @@ final class Mailbox<Element> {
 
     // nil after `timeout` seconds without a match
     func next(timeout: Double, where matches: @escaping (Element) -> Bool = { _ in true }) async throws -> Element? {
+        if let failure {
+            self.failure = nil
+            throw failure
+        }
         if let i = items.firstIndex(where: matches) { return items.remove(at: i) }
         precondition(waiting == nil, "one reader at a time")
         return try await withCheckedThrowingContinuation { continuation in
@@ -74,15 +80,21 @@ final class Mailbox<Element> {
         }
     }
 
-    // Ends the current wait with `error` and forgets what is queued
+    // Ends the current wait with `error`, or the next one, and forgets what is queued
     func fail(_ error: Error) {
         items.removeAll()
-        guard let waiting else { return }
+        guard let waiting else {
+            failure = error
+            return
+        }
         self.waiting = nil
         waiting.continuation.resume(throwing: error)
     }
 
-    func clear() { items.removeAll() }
+    func clear() {
+        items.removeAll()
+        failure = nil
+    }
 }
 
 // Request/response exchange with the band, pairing and encryption.

@@ -43,6 +43,7 @@ struct FaceSheet: View {
             }
         }
         .interactiveDismissDisabled(faces.progress != nil)
+        .modifier(CallAlert(isSheet: true))
         .sensoryFeedback(.success, trigger: isDone)
         .alert(faces.problem ?? "", isPresented: Binding { faces.problem != nil } set: { if !$0 { faces.problem = nil } }) {}
     }
@@ -51,8 +52,8 @@ struct FaceSheet: View {
         switch draft.content {
         case .photo(let photo):
             GeometryReader { proxy in
-                Image(decorative: face(photo, layout).preview(.now, scale: 2.5), scale: 1)
-                    .resizable()
+                FacePicture(face: face(photo, layout, at: place), scale: 2.5)
+                    .equatable()
                     .gesture(moving(width: proxy.size.width), isEnabled: faces.progress == nil)
             }
             .accessibilityElement()
@@ -76,13 +77,13 @@ struct FaceSheet: View {
             .onEnded { _ in start = nil }
     }
 
-    // Each one as it would look
+    // Each one as it would look. They follow when the finger lifts: drawing all of them at every step is too much.
     private func choices(_ photo: CGImage) -> some View {
         HStack(spacing: 16) {
             ForEach(PhotoFace.Layout.allCases) { option in
                 Button { layout = option } label: {
                     FaceFrame(isChosen: option == layout) {
-                        Image(decorative: face(photo, option).preview(.now), scale: 1).resizable()
+                        FacePicture(face: face(photo, option, at: start ?? place), scale: 1).equatable()
                     }
                 }
                 .buttonStyle(CardButtonStyle())
@@ -98,7 +99,7 @@ struct FaceSheet: View {
         .disabled(faces.progress != nil)
     }
 
-    private func face(_ photo: CGImage, _ layout: PhotoFace.Layout) -> PhotoFace {
+    private func face(_ photo: CGImage, _ layout: PhotoFace.Layout, at place: PhotoPlace) -> PhotoFace {
         PhotoFace(photo: photo, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
     }
 
@@ -107,7 +108,7 @@ struct FaceSheet: View {
             let isInstalled: Bool
             switch draft.content {
             case .photo(let photo):
-                let face = face(photo, layout)
+                let face = face(photo, layout, at: place)
                 let cover = UIImage(cgImage: face.preview(scale: 2))
                 isInstalled = await faces.install(face.file(title: "Foto"), cover: cover)
             case .package(let package):
@@ -118,6 +119,14 @@ struct FaceSheet: View {
             dismiss()
         }
     }
+}
+
+// Drawn again only when something of it changes
+private struct FacePicture: View, Equatable {
+    let face: PhotoFace
+    let scale: CGFloat
+
+    var body: some View { Image(decorative: face.preview(.now, scale: scale), scale: 1).resizable() }
 }
 
 private struct InstallProgress: View {

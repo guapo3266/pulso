@@ -4,7 +4,7 @@ import Foundation
 
 // A watch face made of a photo, with the time and the date on it. The band cannot put digits over a photo by itself: every
 // digit is an opaque piece of the whole picture, another one for each place and number.
-struct PhotoFace {
+struct PhotoFace: Equatable {
     static let width = 194, height = 368
 
     enum Layout: String, CaseIterable, Identifiable {
