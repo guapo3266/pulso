@@ -6,10 +6,26 @@ final class WorkoutTests: XCTestCase {
     private let now = date("2026-12-23T20:00:00Z")
     private let start = unix("2026-12-23T16:00:00Z")
 
+    private func header(at time: Int, interval: UInt8, count: Int, length: UInt8, bitmap: Int) -> [UInt8] {
+        var bytes: [UInt8] = [0, 1, 0, 0]
+        bytes += Wire.be(time, 4)
+        bytes.append(interval)
+        bytes += Wire.be(count, 2)
+        bytes.append(length)
+        bytes += Wire.be(bitmap, 2)
+        return bytes
+    }
+
     // A packet of points: heart rate, speed, step rate and two things Pulso does not know
     private func packet(at time: Int, _ values: [(heart: UInt8, speed: Int)], interval: UInt8 = 5) -> [UInt8] {
-        let header = Wire.be(1, 2) + Wire.be(0, 2) + Wire.be(time, 4) + [interval] + Wire.be(values.count, 2) + [9] + Wire.be(0b100_0111, 2)
-        return Wire.tlv([0x04: header, 0x05: values.flatMap { [$0.heart] + Wire.be($0.speed, 2) + [80, 1, 2, 3, 4, 5] }, 0x08: [5], 0x09: Wire.be(0x3F, 4)])
+        var records: [UInt8] = []
+        for value in values {
+            records.append(value.heart)
+            records += Wire.be(value.speed, 2)
+            records += [80, 1, 2, 3, 4, 5]
+        }
+        let header = header(at: time, interval: interval, count: values.count, length: 9, bitmap: 0b100_0111)
+        return Wire.tlv([0x04: header, 0x05: records, 0x08: [5], 0x09: Wire.be(0x3F, 4)])
     }
 
     private func pace(_ blocks: [(seconds: Int, part: Int?, kind: UInt8)]) -> [UInt8] {
@@ -131,7 +147,7 @@ final class WorkoutTests: XCTestCase {
         }
         // A header that promises more than there is, or records too short for what they should hold
         func points(_ count: Int, _ length: UInt8, _ bitmap: Int, _ data: [UInt8]) -> [Workout.Point]? {
-            let header = Wire.be(1, 2) + Wire.be(0, 2) + Wire.be(1000, 4) + [5] + Wire.be(count, 2) + [length] + Wire.be(bitmap, 2)
+            let header = header(at: 1000, interval: 5, count: count, length: length, bitmap: bitmap)
             return (try? HuaweiTLV.parse(Wire.tlv([0x81: Wire.tlv([0x04: header, 0x05: data])]))).flatMap(Workouts.points)
         }
         XCTAssertNil(points(3, 1, 1, [70, 71]))
