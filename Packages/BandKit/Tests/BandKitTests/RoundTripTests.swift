@@ -130,6 +130,11 @@ final class RoundTripTests: XCTestCase {
         }
     }
 
+    func testAnIVOfAnotherSizeIsAnErrorInCBC() {
+        let key = [UInt8](repeating: 1, count: 16), cipher = [UInt8](repeating: 2, count: 32)
+        for count in [0, 3, 15, 17] { XCTAssertThrowsError(try HCrypto.cbcDecrypt(cipher, key: key, iv: [UInt8](repeating: 0, count: count)), "\(count) B") }
+    }
+
     @MainActor
     func testMessagesOfAnySizeReachTheBandWhole() async throws {
         var random = SeededRandom(9)

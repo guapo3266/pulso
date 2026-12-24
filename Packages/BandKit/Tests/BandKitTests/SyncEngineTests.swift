@@ -98,6 +98,17 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(band.complaints, [])
     }
 
+    func testTheBedTimeCapabilityDecidesWhereTheStagesBegin() async throws {
+        for (bits, start) in [([143, 199], "2026-12-22T23:10:00Z"), ([143], "2026-12-22T23:20:00Z")] as [(Set<Int>, String)] {
+            let band = try await bandWithADay()
+            band.capabilities = bits
+            let store = HistoryStore(folder: scratchFolder())
+            _ = try await sync(band, store)
+            let sleep = await store.sleep(in: ever)
+            XCTAssertEqual(sleep.map(\.start), [unix(start)])
+        }
+    }
+
     func testABandWithoutStressIsNotAskedForIt() async throws {
         let band = try await bandWithADay()
         band.commands[0x20] = nil
