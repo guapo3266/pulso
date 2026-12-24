@@ -23,7 +23,9 @@ struct PulsoApp: App {
         }
         .onChange(of: phase) {
             switch phase {
-            case .active: model.link.appBecameActive()
+            case .active:
+                model.link.appBecameActive()
+                Task { await model.rereadSleep() }
             case .background: model.link.appWentToBackground()
             default: break
             }

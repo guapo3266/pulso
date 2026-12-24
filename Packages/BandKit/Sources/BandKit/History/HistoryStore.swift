@@ -63,6 +63,17 @@ actor HistoryStore {
 
     func lastRaw(_ name: String) -> [UInt8]? { files.lastRaw(name) }
 
+    // The nights again, from the files of the band that are kept, once after a change in how they are read. True when it
+    // was done.
+    func rereadSleep() throws -> Bool {
+        var marks = try files.marks()
+        guard marks.sleepReading != SleepSequence.reading else { return false }
+        for file in try files.allRaw(FileDownload.Kind.sleep.name) { try add(SleepSequence.parse(file)) }
+        marks.sleepReading = SleepSequence.reading
+        try files.write(marks)
+        return true
+    }
+
     // MARK: - Reading
 
     func samples(in interval: DateInterval) -> [MinuteSample] {

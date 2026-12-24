@@ -21,8 +21,9 @@ enum SleepSequence {
         case wakeCount = 700_013_635
     }
 
-    // On the Band 10 the stages begin at falling asleep, not at going to bed as Gadgetbridge has it for the bands with
-    // the bed time capability (HuaweiTrueSleepSequenceDataParser.getTime)
+    // Goes up when the same file is read in another way, so the ones that are kept get read again
+    static let reading = 2
+
     static func parse(_ file: [UInt8]) -> [SleepSession] {
         var reader = ByteReader(file)
         // Header: size, dictionary, file type, version, 20 reserved bytes
@@ -81,10 +82,9 @@ enum SleepSequence {
         let fellAsleep = value(.fellAsleep, time)
         // Without validData the band fills the score with random numbers (correctSummary)
         let isValid = value(.validData, 0...Double(Int32.max)) != nil
-        // On the whole minute
-        guard let base = fellAsleep ?? (start > 0 ? start : nil) else { return nil }
+        guard fellAsleep != nil || start > 0 else { return nil }
 
-        let segments = segments(details, from: base / 60 * 60)
+        let segments = night(segments(details), fellAsleep: fellAsleep, start: start)
         let first = segments.first?.start ?? start
         let last = segments.last?.end ?? end
         guard first > 0, last > first, last - first <= 48 * 3600 else { return nil }
@@ -111,10 +111,20 @@ enum SleepSequence {
         return session
     }
 
-    // 8 bytes each: duration in seconds (little endian), stage, 3 unknown bytes
-    private static func segments(_ details: [UInt8], from base: Int) -> [SleepSession.Segment] {
+    // A Band 10 lists the stages from going to bed, with the time awake before falling asleep and after waking up. The
+    // night is only what lies between: its first sleep begins at the time of falling asleep. Compared with Huawei Health.
+    private static func night(_ all: [SleepSession.Segment], fellAsleep: Int?, start: Int) -> [SleepSession.Segment] {
+        let first = all.firstIndex(where: \.stage.isAsleep), last = all.lastIndex(where: \.stage.isAsleep)
+        let slept = first.flatMap { first in last.map { Array(all[first...$0]) } } ?? all
+        // On the whole minute
+        let shift = fellAsleep.map { $0 / 60 * 60 - (slept.first?.start ?? 0) } ?? start / 60 * 60
+        return slept.map { SleepSession.Segment(stage: $0.stage, start: $0.start + shift, minutes: $0.minutes) }
+    }
+
+    // 8 bytes each: duration in seconds (little endian), stage, 3 unknown bytes. Counted from 0.
+    private static func segments(_ details: [UInt8]) -> [SleepSession.Segment] {
         var segments: [SleepSession.Segment] = []
-        var time = base
+        var time = 0
         for i in stride(from: 0, to: details.count - details.count % 8, by: 8) {
             let seconds = Int(details[i]) | Int(details[i + 1]) << 8 | Int(details[i + 2]) << 16 | Int(details[i + 3]) << 24
             guard seconds > 0, seconds % 60 == 0, seconds / 60 <= 1440, details[i + 4] != 0 else { continue }

@@ -52,7 +52,7 @@ struct SleepSession: Codable, Equatable {
     }
 
     var source: Source
-    var start: Int          // Unix time, to bed or asleep, whichever the band reports
+    var start: Int          // Unix time of falling asleep
     var end: Int
     var segments: [Segment]
 
@@ -131,4 +131,6 @@ struct SyncMarks: Codable, Equatable {
     var activity: Date?
     var sleep: Date?
     var stress: Date?
+    // How the kept sleep files were last read (SleepSequence.reading)
+    var sleepReading: Int?
 }

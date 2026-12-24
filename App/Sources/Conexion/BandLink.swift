@@ -551,7 +551,6 @@ final class BandLink: NSObject {
     // app's, and ignore a new handshake on this one.
     private func handle(_ failure: PairingRetry.Failure, _ problem: Problem) {
         failedPairings += 1
-        let hasKey = policy.band.map { session.hasPairing(for: $0.uuidString) } ?? false
         let retry = PairingRetry(hasPaired: hasPaired, hasKey: hasKey, mayRenewKey: mayRenewKey,
                                  isVisible: UIApplication.shared.applicationState == .active)
         switch retry.step(after: failure, during: stage, failures: failedPairings) {
@@ -572,6 +571,8 @@ final class BandLink: NSObject {
         if failure == .hungUp { connect(.connectionLost) } else { reconnect() }
     }
 
+    private var hasKey: Bool { policy.band.map { session.hasPairing(for: $0.uuidString) } ?? false }
+
     private var stage: PairingStage {
         if case .pairing(let current) = state { current } else { .none }
     }
@@ -584,7 +585,7 @@ final class BandLink: NSObject {
         let wasRenewing = isRenewing
         clearConnection()
         if (error as? CBError)?.code == .peerRemovedPairingInformation {
-            pairingRequested = false
+            // What the person asked for goes on once it is fixed in Settings
             peripheral = nil
             state = .failed(.removedByBand)
         } else if state == .failed(.pairingReplaced) {
@@ -659,7 +660,8 @@ final class BandLink: NSObject {
     func appWentToBackground() {
         stopHeartRate()
         // Given up with someone looking, but the night has to be read. Not at once: Huawei Health may be what they open.
-        if hasPaired, case .failed(.other) = state { connect(.background, after: 60) }
+        // Without a key only the person can go on, with the button that is there.
+        if hasPaired, hasKey, case .failed(.other) = state { connect(.background, after: 60) }
         saveLog()
     }
 

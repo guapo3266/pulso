@@ -306,4 +306,33 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(kept.count, HistoryFiles.rawFilesKept + 1)
         XCTAssertTrue(kept.keys.allSatisfy { $0.hasPrefix("crudos/") && $0.hasSuffix(".bin") })
     }
+
+    // An update that reads the nights in another way corrects the ones that are already there, once
+    func testNightsAreReadAgainFromTheKeptFiles() async throws {
+        let store = HistoryStore(folder: scratchFolder())
+        let file = SleepFile(nights: [SleepFile.night()]).bytes
+        let right = try XCTUnwrap(SleepSequence.parse(file).first)
+        var old = right
+        old.segments = [.init(stage: .awake, start: right.start, minutes: 10)]
+            + right.segments.map { .init(stage: $0.stage, start: $0.start + 600, minutes: $0.minutes) }
+        old.end += 600
+        try await store.keepRaw(file, name: FileDownload.Kind.sleep.name, at: date("2026-12-23T07:00:00Z"))
+        try await store.add([old])
+
+        let whole = DateInterval(start: date("2026-12-20T00:00:00Z"), end: date("2026-12-26T00:00:00Z"))
+        let first = try await store.rereadSleep()
+        XCTAssertTrue(first)
+        let nights = await store.sleep(in: whole)
+        XCTAssertEqual(nights, [right])
+        let second = try await store.rereadSleep()
+        XCTAssertFalse(second)
+    }
+
+    func testWithoutKeptFilesThereIsNothingToReadAgain() async throws {
+        let store = HistoryStore(folder: scratchFolder())
+        let done = try await store.rereadSleep()
+        XCTAssertTrue(done)
+        let marks = await store.marks()
+        XCTAssertEqual(marks, SyncMarks(sleepReading: SleepSequence.reading))
+    }
 }

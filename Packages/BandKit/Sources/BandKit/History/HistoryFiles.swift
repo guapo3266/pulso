@@ -60,6 +60,12 @@ struct HistoryFiles {
         return [UInt8](data)
     }
 
+    // Oldest first. One that cannot be opened yet is an error.
+    func allRaw(_ name: String) throws -> [[UInt8]] {
+        guard FileManager.default.fileExists(atPath: raw.path) else { return [] }
+        return try rawFiles(name).map { [UInt8](try Data(contentsOf: raw.appending(path: $0))) }
+    }
+
     func keepRaw(_ bytes: [UInt8], name: String, at date: Date) throws {
         try FileManager.default.createDirectory(at: raw, withIntermediateDirectories: true)
         let stamp = String(format: "%011d", Int(date.timeIntervalSince1970))

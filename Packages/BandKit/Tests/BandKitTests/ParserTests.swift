@@ -37,6 +37,28 @@ final class SleepSequenceTests: XCTestCase {
         XCTAssertFalse(session.isNap)
     }
 
+    // As a Band 10 sends it: from going to bed to getting up
+    func testTheNightIsFromFallingAsleepToWakingUp() throws {
+        var night = SleepFile.night()
+        night.stages = [(10 * 60, 4)] + night.stages + [(7 * 60, 4)]
+        let session = try one(night)
+        XCTAssertEqual(session, try one(SleepFile.night()))
+        XCTAssertEqual(session.start, asleep)
+        XCTAssertEqual(session.end, try XCTUnwrap(session.wokeUp))
+        XCTAssertEqual(session.asleepMinutes, 445)
+        // The waking in the middle stays
+        XCTAssertEqual(session.minutes(.awake), 5)
+    }
+
+    func testWithoutTheTimeOfFallingAsleepTheWaitInBedStillCounts() throws {
+        var night = SleepFile.night()
+        night.fields.removeAll { $0.id == SleepFile.fellAsleep }
+        night.stages = [(10 * 60, 4)] + night.stages
+        let session = try one(night)
+        XCTAssertEqual(session.start, asleep)
+        XCTAssertEqual(session.segments.first?.stage, .light)
+    }
+
     func testWithoutTheTimeOfFallingAsleepTheRecordItselfSaysWhereItBegins() throws {
         var night = SleepFile.night()
         night.fields.removeAll { $0.id == SleepFile.fellAsleep }
