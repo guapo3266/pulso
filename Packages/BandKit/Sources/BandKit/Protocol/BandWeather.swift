@@ -17,12 +17,9 @@ enum BandWeather {
         static let newProblem: UInt8 = 0x0C
     }
 
-    // In tag 7F of 0F/04: the band wants the weather. A Band 10 says so with one byte in tag 01, as in Huawei Health's own
-    // table of messages (serviceId_15.json).
-    static let wanted = 0x186AA
-    static func isRequest(_ tlv: HuaweiTLV) -> Bool { tlv.int(0x7F) == wanted || tlv.value(0x01)?.count == 1 }
-    // What the phone says to anything else in it
-    static var heard: HuaweiTLV { HuaweiTLV().with(0x01, .bigEndian(UInt32(HuaweiPacket.resultSuccess))) }
+    // To the band asking for it (0F/04), as in Huawei Health's own table of messages (serviceId_15.json). Gadgetbridge puts it
+    // in tag 01, in the clear; a real Band 10 answers 0x186AA to that, which Gadgetbridge then takes for the request.
+    static var heard: HuaweiTLV { HuaweiTLV().with(0x7F, .bigEndian(UInt32(HuaweiPacket.resultSuccess))) }
 
     // What this band shows. Nothing else is sent.
     struct Support: Equatable {

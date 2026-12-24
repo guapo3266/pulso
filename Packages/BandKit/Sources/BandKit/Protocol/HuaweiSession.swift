@@ -272,8 +272,10 @@ final class HuaweiSession {
         case (FindPhone.serviceId, FindPhone.callCommand):
             if let tlv = packet.tlv { onFindPhone?(FindPhone.isCalling(tlv)) }
         case (BandWeather.serviceId, BandWeather.Command.request):
-            if packet.resultCode != BandWeather.wanted { send(BandWeather.serviceId, BandWeather.Command.request, BandWeather.heard, encrypted: false) }
-            if packet.tlv.map(BandWeather.isRequest) == true { onWeatherWanted?() }
+            // With a code it is about what the phone said
+            guard packet.resultCode == nil else { return }
+            send(BandWeather.serviceId, BandWeather.Command.request, BandWeather.heard)
+            onWeatherWanted?()
         case (DataSync.serviceId, _):
             heard(packet)
         default:

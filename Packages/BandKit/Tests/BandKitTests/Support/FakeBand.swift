@@ -261,7 +261,7 @@ final class FakeBand {
             return
         }
         let mayBePlain = service == 0x01 && [0x01, 0x28, 0x2C, 0x33].contains(command)
-            || message.id == [0x2C, 0x04] && files.contains { $0.isPlain } || message.id == [0x0F, 0x04]
+            || message.id == [0x2C, 0x04] && files.contains { $0.isPlain }
         guard isEncrypted != mayBePlain else { return complaints.append(String(format: "%02X/%02X, encrypted: ", service, command) + "\(isEncrypted)") }
         if silent.contains(message.id) { return }
         if let code = refused[message.id] { return send(service, command, Wire.tlv([0x7F: Wire.be(code, 4)])) }
@@ -469,7 +469,10 @@ final class FakeBand {
             if storesFacesSlowly { unsaidFace = word } else { send(0x27, 0x05, word) }
 
         // It does as it is told and says nothing
-        case (0x37, 0x01), (0x0B, 0x02), (0x0F, 0x04), (0x0F, 0x07), (0x0F, 0x0C): break
+        case (0x37, 0x01), (0x0B, 0x02), (0x0F, 0x07), (0x0F, 0x0C): break
+        case (0x0F, 0x04):
+            // What a real one says to an answer it does not understand
+            if tags.number(0x7F) != Self.success { sendPlain(0x0F, 0x04, Wire.tlv([0x7F: Wire.be(0x186AA, 4)])) }
 
         case (0x2C, _): fileService(message)
         default: sendSuccess(message)

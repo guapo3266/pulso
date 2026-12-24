@@ -96,16 +96,16 @@ final class WeatherTests: XCTestCase {
         let band = try await makePairedBand()
         var asked = 0
         band.session.onWeatherWanted = { asked += 1 }
-        band.send(0x0F, 0x04, Wire.tlv([0x7F: Wire.be(0x186AA, 4)]))
-        band.send(0x0F, 0x04, Wire.tlv([0x7F: Wire.be(0x186A0, 4)]))
-        await band.settle()
-        XCTAssertEqual(asked, 1)
-        XCTAssertEqual(band.messages(0x0F, 4).map { $0.tags.number(0x01) }, [0x186A0])
-        // As a real Band 10 does
         band.send(0x0F, 0x04, Wire.tlv([0x01: [1], 0x02: [1]]))
         await band.settle()
-        XCTAssertEqual(asked, 2)
-        XCTAssertEqual(band.messages(0x0F, 4).count, 2)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(band.messages(0x0F, 4).map { $0.tags.number(0x7F) }, [0x186A0])
+        XCTAssertEqual(band.messages(0x0F, 4).map(\.isEncrypted), [true])
+        // An answer is not a request, whatever it says
+        band.send(0x0F, 0x04, Wire.tlv([0x7F: Wire.be(0x186AA, 4)]))
+        await band.settle()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(band.messages(0x0F, 4).count, 1)
         XCTAssertEqual(band.complaints, [])
     }
 
