@@ -14,10 +14,13 @@ enum BandWeather {
         static let forecast: UInt8 = 0x08
         static let start: UInt8 = 0x09
         static let sunSupport: UInt8 = 0x0A
+        static let newProblem: UInt8 = 0x0C
     }
 
-    // In tag 7F of 0F/04: the band wants the weather
+    // In tag 7F of 0F/04: the band wants the weather. A Band 10 says so with one byte in tag 01, as in Huawei Health's own
+    // table of messages (serviceId_15.json).
     static let wanted = 0x186AA
+    static func isRequest(_ tlv: HuaweiTLV) -> Bool { tlv.int(0x7F) == wanted || tlv.value(0x01)?.count == 1 }
     // What the phone says to anything else in it
     static var heard: HuaweiTLV { HuaweiTLV().with(0x01, .bigEndian(UInt32(HuaweiPacket.resultSuccess))) }
 
@@ -72,7 +75,7 @@ enum BandWeather {
     }
 
     // Every day goes with the time of the reading plus whole days: a Band 10 refuses midnights (FINDINGS.md in Huawhoop)
-    static func days(_ forecast: Forecast, _ support: Support) -> HuaweiTLV {
+    static func days(_ forecast: Forecast, _ support: Support, calendar: Calendar = .current) -> HuaweiTLV {
         var hours = HuaweiTLV()
         for hour in forecast.hours.filter({ $0.time > forecast.time - 3600 }).prefix(24) {
             var item = HuaweiTLV().with(0x03, time(hour.time))
@@ -83,13 +86,16 @@ enum BandWeather {
         var days = HuaweiTLV()
         for (i, day) in forecast.days.prefix(8).enumerated() {
             let date = forecast.time + i * 86400
+            func isThatDay(_ time: Int) -> Bool {
+                calendar.isDate(Date(timeIntervalSince1970: TimeInterval(time)), inSameDayAs: Date(timeIntervalSince1970: TimeInterval(date)))
+            }
             var item = HuaweiTLV().with(0x12, time(date))
             if support.sky { item = item.with(0x13, [(i == 0 ? forecast.sky : day.sky).rawValue]) }
             if support.highAndLow { item = item.with(0x14, degrees(day.high)).with(0x15, degrees(day.low)) }
             if support.sun {
                 // One of another day would leave the band without any weather at all (HuaweiWeatherManager.fixupWeather)
-                if let sunrise = day.sunrise, abs(sunrise - date) < 86400 { item = item.with(0x16, time(sunrise)) }
-                if let sunset = day.sunset, abs(sunset - date) < 86400 { item = item.with(0x17, time(sunset)) }
+                if let sunrise = day.sunrise, isThatDay(sunrise) { item = item.with(0x16, time(sunrise)) }
+                if let sunset = day.sunset, isThatDay(sunset) { item = item.with(0x17, time(sunset)) }
             }
             if support.moon { item = item.with(0x1E, [moonPhase(date)]) }
             days = days.with(0x91, item.serialize())
@@ -158,8 +164,12 @@ extension HuaweiSession {
 
     // The person does not want the weather there
     func refuseWeather(_ capabilities: BandCapabilities?) {
-        guard capabilities?.supports(BandWeather.serviceId, BandWeather.Command.problem) == true else { return }
-        send(BandWeather.serviceId, BandWeather.Command.problem, HuaweiTLV().with(0x01, [0x02]))
+        func has(_ command: UInt8) -> Bool { capabilities?.supports(BandWeather.serviceId, command) == true }
+        if has(BandWeather.Command.newProblem) {
+            send(BandWeather.serviceId, BandWeather.Command.newProblem, HuaweiTLV().with(0x81, HuaweiTLV().with(0x02, [0x02]).serialize()))
+        } else if has(BandWeather.Command.problem) {
+            send(BandWeather.serviceId, BandWeather.Command.problem, HuaweiTLV().with(0x01, [0x02]))
+        }
     }
 
     // A step whose answer does not matter. Losing the connection does.

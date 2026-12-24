@@ -138,6 +138,13 @@ final class FakeBand {
     var faces: [Face] = []
     // What it lists a new face as, when not by the name it came with
     var renamesFacesTo: String?
+    // Says nothing when it has stored one; what it would have said
+    var storesFacesSlowly = false
+    private(set) var unsaidFace: [UInt8]?
+    // Asks once more when it already has it all
+    var asksPastTheEnd = false
+    // Tells of the end of another file in the middle of this one
+    var givesUpAnotherFile = false
     // The error it stops a file with, after this many bytes
     var uploadError: (code: Int, after: Int)?
     var wantsPlainPieces = false
@@ -451,16 +458,18 @@ final class FakeBand {
             send(0x28, 0x04, Wire.tlv([0x01: [9], 0x05: Wire.be(Self.unit, 2)]) + (wantsPlainPieces ? Wire.tlv([0x09: [1]]) : []))
         case (0x28, 0x04):
             if tags[0x01] != [9] || tags.number(0x7F) != Self.success || (tags[0x09] == [1]) != wantsPlainPieces { complaints.append("parameters") }
+            if givesUpAnotherFile { send(0x28, 0x08, Wire.tlv([0x01: [8], 0x7F: Wire.be(140_004, 4)])) }
             askForMore()
         case (0x28, 0x07):
             if tags[0x01] != [9] || tags.number(0x7F) != Self.success { complaints.append("result") }
             guard let name = upload?.name else { return }
             upload = nil
             let parts = String(decoding: name, as: UTF8.self).split(separator: "_").map { Array($0.utf8) }
-            send(0x27, 0x05, Wire.tlv([0x01: parts[0], 0x02: parts[1], 0x03: [2]]))
+            let word = Wire.tlv([0x01: parts[0], 0x02: parts[1], 0x03: [2]])
+            if storesFacesSlowly { unsaidFace = word } else { send(0x27, 0x05, word) }
 
         // It does as it is told and says nothing
-        case (0x37, 0x01), (0x0B, 0x02), (0x0F, 0x04), (0x0F, 0x07): break
+        case (0x37, 0x01), (0x0B, 0x02), (0x0F, 0x04), (0x0F, 0x07), (0x0F, 0x0C): break
 
         case (0x2C, _): fileService(message)
         default: sendSuccess(message)
@@ -491,11 +500,12 @@ final class FakeBand {
         self.upload?.asked -= body.count - 6
         if let uploadError, uploaded.count >= uploadError.after {
             self.upload = nil
-            return send(0x28, 0x08, Wire.tlv([0x7F: Wire.be(uploadError.code, 4)]))
+            return send(0x28, 0x08, Wire.tlv([0x01: [9], 0x7F: Wire.be(uploadError.code, 4)]))
         }
         guard self.upload?.asked == 0 else { return }
         if uploaded.count < upload.size { return askForMore() }
         if upload.hash != Wire.sha256(uploaded) { complaints.append("wrong hash") }
+        if asksPastTheEnd { send(0x28, 0x05, Wire.tlv([0x01: [9], 0x02: Wire.be(uploaded.count, 4), 0x03: Wire.be(0, 4)])) }
         send(0x28, 0x07, Wire.tlv([0x01: [9], 0x02: [1]]))
     }
 

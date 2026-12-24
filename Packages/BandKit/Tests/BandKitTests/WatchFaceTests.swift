@@ -64,6 +64,30 @@ final class WatchFaceTests: XCTestCase {
         XCTAssertEqual(face.id, "777")
     }
 
+    func testABandThatAsksOnceMoreAndTellsOfAnotherFile() async throws {
+        let band = try await makePairedBand()
+        band.asksPastTheEnd = true
+        band.givesUpAnotherFile = true
+        _ = try await band.session.install(face: bytes(5000)) { _ in }
+        XCTAssertEqual(band.uploaded, bytes(5000))
+        XCTAssertEqual(band.complaints, [])
+    }
+
+    func testOneThatIsStoredWhenNobodyWaitsAnyMore() async throws {
+        let band = try await makePairedBand(timeScale: 0.02)
+        band.faces = [builtIn]
+        band.storesFacesSlowly = true
+        await XCTAssertThrowsAsync({ _ = try await band.session.install(face: self.bytes(10)) { _ in } }) { assertTimeout($0) }
+        band.send(0x27, 0x05, try XCTUnwrap(band.unsaidFace))
+        await band.settle()
+        XCTAssertEqual(band.faces.map { $0.type & 1 }, [0, 1])
+        // Not every one it speaks of: that would change what the person chose
+        band.forgetMessages()
+        band.send(0x27, 0x05, try XCTUnwrap(band.unsaidFace))
+        await band.settle()
+        XCTAssertEqual(band.received.map(\.id), [[0x27, 0x05]])
+    }
+
     func testNoRoom() async throws {
         let band = try await makePairedBand()
         band.uploadError = (140_009, 1500)

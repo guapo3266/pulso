@@ -109,10 +109,8 @@ struct SyncEngine {
         }
         if readsWorkouts {
             try await part("Entrenamientos", takes: workoutsTime) {
-                try await session.workouts(from: since(marks.workouts, now: now, overlap: 86400), to: now, isKnown: { await store.has($0) },
+                try await session.workouts(from: await store.workoutsStart(at: now), to: now, isKnown: { await store.has($0, at: now) },
                                            each: { try await store.add([$0]) })
-                marks.workouts = now
-                try await store.set(marks)
             }
         }
         return report

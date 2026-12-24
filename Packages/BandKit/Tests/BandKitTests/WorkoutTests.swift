@@ -113,6 +113,47 @@ final class WorkoutTests: XCTestCase {
         // What its totals say, with no points to measure
         XCTAssertEqual(read.first?.heartRate, 90...171)
         XCTAssertNil(read.first?.averageHeartRate)
+
+        // The next time it is asked for what was missing, and then no more
+        band.refused = [:]
+        _ = try await sync(band, store)
+        let whole = await store.workouts()
+        XCTAssertEqual(whole.map(\.points.count), [4])
+        XCTAssertNil(whole.first?.isPartial)
+        _ = try await sync(band, store)
+        XCTAssertEqual(band.messages(0x17, 0x0A).count, 0)
+    }
+
+    func testOneThatStaysIncompleteIsLeftAfterAWeek() async throws {
+        let store = HistoryStore(folder: scratchFolder())
+        var workout = Workout(start: start, end: start + 600, kind: 1, seconds: 600)
+        workout.isPartial = true
+        try await store.add([workout])
+        let days = [0, 6, 8].map { now.addingTimeInterval(TimeInterval($0) * 86400) }
+        var known: [Bool] = [], starts: [Int] = []
+        for day in days {
+            known.append(await store.has(workout, at: day))
+            starts.append(Int(await store.workoutsStart(at: day).timeIntervalSince1970))
+        }
+        XCTAssertEqual(known, [false, false, true])
+        XCTAssertEqual(starts, [1_654_819_200, 1_654_819_200, start + 600 - 86400])
+        // A whole one with nothing more in it settles it too
+        workout.isPartial = nil
+        try await store.add([workout])
+        let isKnown = await store.has(workout, at: now)
+        XCTAssertTrue(isKnown)
+    }
+
+    func testOldOnesAreReadToo() async throws {
+        let old = FakeBand.Workout(start: start - 40 * 86400, end: start - 40 * 86400 + 600)
+        let band = try await band([old, run])
+        let store = HistoryStore(folder: scratchFolder())
+        _ = try await sync(band, store)
+        let read = await store.workouts()
+        XCTAssertEqual(read.map(\.start), [run.start, old.start])
+        // From then on only from the last one
+        _ = try await sync(band, store)
+        XCTAssertEqual(band.messages(0x17, 0x08).count, 1)
     }
 
     func testNoWorkouts() async throws {
@@ -122,8 +163,6 @@ final class WorkoutTests: XCTestCase {
         XCTAssertTrue(report.isComplete)
         XCTAssertEqual(band.messages(0x17, 0x07).count, 1)
         XCTAssertEqual(band.messages(0x17, 0x08).count, 0)
-        let marks = await store.marks()
-        XCTAssertEqual(marks.workouts, now)
     }
 
     func testTheListHasToBeWhole() throws {

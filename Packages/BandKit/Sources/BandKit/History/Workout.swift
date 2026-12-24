@@ -19,6 +19,8 @@ struct Workout: Codable, Equatable, Identifiable {
     // Seconds that each kilometre took
     var kilometres: [Int] = []
     var points: [Point] = []
+    // Some of it was refused, or not understood
+    var isPartial: Bool?
 
     var id: Int { start }
     var date: Date { Date(timeIntervalSince1970: TimeInterval(start)) }
@@ -31,7 +33,8 @@ struct Workout: Codable, Equatable, Identifiable {
     }
 
     // The same one read again, or brought by a backup: whichever has more of it
-    func isBetter(than other: Workout) -> Bool { (end, points.count, kilometres.count) > (other.end, other.points.count, other.kilometres.count) }
+    func isBetter(than other: Workout) -> Bool { size > other.size }
+    private var size: (Int, Int, Int, Int) { (end, points.count, kilometres.count, isPartial == true ? 0 : 1) }
 
     mutating func measureHeartRate() {
         let values = points.compactMap(\.heartRate)

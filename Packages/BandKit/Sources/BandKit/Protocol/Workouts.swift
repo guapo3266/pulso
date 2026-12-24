@@ -91,7 +91,8 @@ enum Workouts {
 extension HuaweiSession {
     // What was recorded between two moments. `each` gets one as soon as it is complete; the ones already known are not read again.
     func workouts(from start: Date, to end: Date, isKnown: (Workout) async -> Bool, each: (Workout) async throws -> Void) async throws {
-        let entries = try await workoutList(from: Int(start.timeIntervalSince1970), to: Int(end.timeIntervalSince1970), halvings: 5)
+        // Enough of them to get from years to hours
+        let entries = try await workoutList(from: Int(start.timeIntervalSince1970), to: Int(end.timeIntervalSince1970), halvings: 12)
         var refused = 0
         for entry in entries {
             guard let answer = try await workoutPacket(Workouts.Command.totals, Workouts.request(entry.number), number: entry.number),
@@ -100,6 +101,7 @@ extension HuaweiSession {
                 continue
             }
             if await isKnown(workout) { continue }
+            let before = refused
             for index in 0..<entry.dataCount {
                 let packet = try await workoutPacket(Workouts.Command.data, Workouts.request(entry.number, packet: (Workouts.dataIndex, index)),
                                                      number: entry.number, packet: (Workouts.dataIndex, index))
@@ -112,10 +114,10 @@ extension HuaweiSession {
             }
             workout.points.sort { $0.time < $1.time }
             workout.measureHeartRate()
+            if refused > before { workout.isPartial = true }
             try await each(workout)
         }
         log(.info, "Entrenamientos: \(entries.count)")
-        // Refused three times each: asking again another day would not help
         if refused > 0 { log(.error, "Entrenamientos: \(refused) paquetes sin datos") }
     }
 

@@ -43,7 +43,8 @@ enum FileUpload {
     struct Transfer {
         let data: [UInt8]
         let progress: (Double) -> Void
-        var fileId: UInt8 = 0
+        // nil until the band gives it one
+        var fileId: UInt8?
         var unit = 0
         var isPlain = false
     }
@@ -59,7 +60,7 @@ enum FileUpload {
     static func pieces(_ transfer: Transfer, from start: Int, count: Int) -> [[UInt8]] {
         let end = min(start + count, transfer.data.count)
         return stride(from: start, to: end, by: transfer.unit).enumerated().map { i, offset in
-            [transfer.fileId, UInt8(truncatingIfNeeded: i)] + .bigEndian(UInt32(offset)) + transfer.data[offset..<min(offset + transfer.unit, end)]
+            [transfer.fileId ?? 0, UInt8(truncatingIfNeeded: i)] + .bigEndian(UInt32(offset)) + transfer.data[offset..<min(offset + transfer.unit, end)]
         }
     }
 }
@@ -90,28 +91,33 @@ extension HuaweiSession {
     func handleUpload(_ command: UInt8, _ tlv: HuaweiTLV) {
         guard var current = transfer else { return }
         let service = FileUpload.serviceId
+        let id = current.fileId ?? 0
         let accepted = HuaweiTLV().with(0x7F, .bigEndian(UInt32(HuaweiPacket.resultSuccess)))
         switch command {
         case FileUpload.Command.hash:
-            current.fileId = tlv.value(0x01)?.first ?? 0
+            let id = tlv.value(0x01)?.first ?? 0
+            current.fileId = id
             transfer = current
-            send(service, command, HuaweiTLV().with(0x01, [current.fileId]).with(0x03, HCrypto.sha256(current.data)))
+            send(service, command, HuaweiTLV().with(0x01, [id]).with(0x03, HCrypto.sha256(current.data)))
         case FileUpload.Command.parameters:
             current.unit = tlv.int(0x05) ?? 0
             current.isPlain = tlv.int(0x09) == 1
             transfer = current
-            let reply = accepted.with(0x01, [current.fileId])
+            let reply = accepted.with(0x01, [id])
             send(service, command, current.isPlain ? reply.with(0x09, [0x01]) : reply)
         case FileUpload.Command.wanted:
-            guard let start = tlv.int(0x02), let count = tlv.int(0x03), start < current.data.count, count > 0, current.unit > 0 else {
-                return uploadEvents.push(.failed(0))
-            }
+            guard current.unit > 0 else { return uploadEvents.push(.failed(0)) }
+            let start = tlv.int(0x02) ?? 0, count = tlv.int(0x03) ?? 0
+            // It may still ask when it has it all; the result comes after that (connect.py in Huawhoop)
+            guard start < current.data.count, count > 0 else { break }
             for piece in FileUpload.pieces(current, from: start, count: count) { send(service, FileUpload.Command.piece, piece, encrypted: !current.isPlain) }
             current.progress(Double(min(start + count, current.data.count)) / Double(current.data.count))
         case FileUpload.Command.result:
-            send(service, command, accepted.with(0x01, [current.fileId]))
+            send(service, command, accepted.with(0x01, [id]))
             return uploadEvents.push(.done)
         case FileUpload.Command.problem:
+            // Of an earlier one that was cut, when the band gets tired of waiting for it
+            if let mine = current.fileId, let other = tlv.value(0x01)?.first, other != mine { return }
             return uploadEvents.push(.failed(tlv.int(0x7F) ?? 0))
         default: return
         }

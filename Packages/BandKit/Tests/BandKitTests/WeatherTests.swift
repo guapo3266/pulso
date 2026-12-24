@@ -101,6 +101,11 @@ final class WeatherTests: XCTestCase {
         await band.settle()
         XCTAssertEqual(asked, 1)
         XCTAssertEqual(band.messages(0x0F, 4).map { $0.tags.number(0x01) }, [0x186A0])
+        // As a real Band 10 does
+        band.send(0x0F, 0x04, Wire.tlv([0x01: [1], 0x02: [1]]))
+        await band.settle()
+        XCTAssertEqual(asked, 2)
+        XCTAssertEqual(band.messages(0x0F, 4).count, 2)
         XCTAssertEqual(band.complaints, [])
     }
 
@@ -122,6 +127,29 @@ final class WeatherTests: XCTestCase {
         capabilities = try await band.session.capabilities()
         band.session.refuseWeather(capabilities)
         XCTAssertEqual(band.messages(0x0F, 7).map { $0.tags[0x01] }, [[2]])
+        band.commands[0x0F]?.append(0x0C)
+        capabilities = try await band.session.capabilities()
+        band.session.refuseWeather(capabilities)
+        XCTAssertEqual(band.messages(0x0F, 7).count, 1)
+        XCTAssertEqual(band.messages(0x0F, 0x0C).map { $0.tags.inside(0x81)?[0x02] }, [[2]])
+    }
+
+    // The band shows no weather at all with one of another day
+    func testTheSunOfAnotherDayIsLeftOut() throws {
+        var support = BandWeather.Support()
+        support.sun = true
+        func sent(_ sunset: String, in zone: String) throws -> Int? {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            var forecast = try self.forecast()
+            forecast.time = unix("2026-06-24T12:00:00Z")
+            forecast.days = [.init(sky: .sunny, high: 13, low: 8, sunset: unix(sunset))]
+            return BandWeather.days(forecast, support, calendar: calendar).nested(0x90)?.nested(0x91)?.int(0x17)
+        }
+        XCTAssertNil(try sent("2026-06-25T00:03:00Z", in: "Atlantic/Reykjavik"))
+        XCTAssertEqual(try sent("2026-06-24T23:58:00Z", in: "Atlantic/Reykjavik"), unix("2026-06-24T23:58:00Z"))
+        // Already tomorrow in Greenwich, but not there
+        XCTAssertEqual(try sent("2026-06-25T01:15:00Z", in: "America/Mexico_City"), unix("2026-06-25T01:15:00Z"))
     }
 
     func testWind() {

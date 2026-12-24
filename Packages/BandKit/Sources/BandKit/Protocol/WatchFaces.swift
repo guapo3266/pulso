@@ -29,15 +29,19 @@ enum WatchFaces {
     struct Stored: Equatable {
         var id: String
         var version: String
+        // It leaves it to the phone to put it on the screen
+        var wantsUse: Bool
         init?(_ tlv: HuaweiTLV) {
             guard let id = tlv.text(0x01) else { return nil }
             self.id = id
             version = tlv.text(0x02) ?? ""
+            wantsUse = tlv.int(0x03) == 2
         }
 
         var reply: HuaweiTLV { WatchFaces.name(id, version).with(0x7F, .bigEndian(UInt32(HuaweiPacket.resultSuccess))) }
     }
 
+    static func operation(_ operation: Operation, _ id: String, _ version: String) -> HuaweiTLV { name(id, version).with(0x03, [operation.rawValue]) }
     static func name(_ id: String, _ version: String) -> HuaweiTLV { HuaweiTLV().with(0x01, Array(id.utf8)).with(0x02, Array(version.utf8)) }
 
     // Only 0x7F other than these is a refusal: here success is mostly 0
@@ -78,7 +82,7 @@ extension HuaweiSession {
 
     func perform(_ operation: WatchFaces.Operation, on face: BandFace) async throws {
         let response = try await request(WatchFaces.serviceId, WatchFaces.Command.operation,
-                                         WatchFaces.name(face.id, face.version).with(0x03, [operation.rawValue]), label: "Carátula")
+                                         WatchFaces.operation(operation, face.id, face.version), label: "Carátula")
         guard WatchFaces.isSuccess(response.resultCode) else {
             throw HuaweiAuthError.watchError(String(format: "Carátula (0x%X)", response.resultCode ?? 0))
         }
@@ -89,9 +93,10 @@ extension HuaweiSession {
         let before = (try? await watchFaces()) ?? []
         let id = WatchFaces.freeId(before)
         lastStoredFace = nil
+        sentFace = id
         try await upload(face, name: id + "_1.0.0", type: FileUpload.watchFace, progress: progress)
         // Storing it takes a while. Once it says so the list is right; without a word it is asked now and then.
-        for _ in 0..<15 {
+        for _ in 0..<23 {
             try await pause(4) { self.lastStoredFace != nil }
             guard let faces = try? await watchFaces() else { continue }
             // It may list it under another number: then it is the one that was not there

@@ -156,7 +156,20 @@ actor HistoryStore {
     // Newest first
     func workouts() -> [Workout] { ((try? allWorkouts()) ?? [:]).values.sorted { $0.start > $1.start } }
 
-    func has(_ workout: Workout) -> Bool { (try? allWorkouts())?[workout.start]?.end == workout.end }
+    func has(_ workout: Workout, at now: Date) -> Bool {
+        guard let known = (try? allWorkouts())?[workout.start] else { return false }
+        return known.end == workout.end && Self.isSettled(known, now)
+    }
+
+    // Where to go on reading them: a day before the end of the last one, however long ago that was. With none, from June 2022,
+    // like Gadgetbridge: before any of these bands.
+    func workoutsStart(at now: Date) -> Date {
+        let ends = ((try? allWorkouts()) ?? [:]).values.filter { Self.isSettled($0, now) }.map { TimeInterval($0.end) }
+        return Date(timeIntervalSince1970: ends.filter { $0 <= now.timeIntervalSince1970 }.max().map { $0 - 86400 } ?? 1_654_819_200)
+    }
+
+    // One that came incomplete is asked for again for a week
+    private static func isSettled(_ workout: Workout, _ now: Date) -> Bool { workout.isPartial != true || workout.interval.end < now.addingTimeInterval(-7 * 86400) }
 
     private func allWorkouts() throws -> [Int: Workout] {
         if let workoutCache { return workoutCache }

@@ -140,6 +140,8 @@ final class HuaweiSession {
     let uploadEvents: Mailbox<UploadEvent>
     // The last watch face it said to have stored
     var lastStoredFace: WatchFaces.Stored?
+    // The one that went from here and was not yet put on the screen
+    var sentFace: String?
 
     // Live heart rate (HeartRateStream)
     var onHeartRate: ((HeartRateStream.Sample) -> Void)?
@@ -255,6 +257,10 @@ final class HuaweiSession {
             guard let stored = packet.tlv.flatMap(WatchFaces.Stored.init) else { return }
             lastStoredFace = stored
             send(WatchFaces.serviceId, WatchFaces.Command.stored, stored.reply)
+            // Even when it took so long that nobody waits for it any more
+            guard stored.wantsUse, stored.id == sentFace else { return }
+            sentFace = nil
+            send(WatchFaces.serviceId, WatchFaces.Command.operation, WatchFaces.operation(.use, stored.id, stored.version))
         case (HeartRateStream.serviceId, HeartRateStream.dataCommand):
             handleHeartRate(packet)
         case (0x01, PhoneInfo.commandId):
@@ -266,7 +272,8 @@ final class HuaweiSession {
         case (FindPhone.serviceId, FindPhone.callCommand):
             if let tlv = packet.tlv { onFindPhone?(FindPhone.isCalling(tlv)) }
         case (BandWeather.serviceId, BandWeather.Command.request):
-            if packet.resultCode == BandWeather.wanted { onWeatherWanted?() } else { send(BandWeather.serviceId, BandWeather.Command.request, BandWeather.heard, encrypted: false) }
+            if packet.resultCode != BandWeather.wanted { send(BandWeather.serviceId, BandWeather.Command.request, BandWeather.heard, encrypted: false) }
+            if packet.tlv.map(BandWeather.isRequest) == true { onWeatherWanted?() }
         case (DataSync.serviceId, _):
             heard(packet)
         default:
