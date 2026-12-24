@@ -15,6 +15,8 @@ struct AlarmsView: View {
                 .onDelete { places in places.map { alarms[$0] }.forEach(controls.remove) }
         }
         .disabled(!isReady)
+        .scrollContentBackground(.hidden)
+        .background(Color.backdrop)
         .overlay {
             if controls.alarms == nil {
                 if isLoading { ProgressView() } else { Button("Reintentar") { Task { await load() } }.mainAction().disabled(!isReady) }
@@ -52,9 +54,9 @@ struct AlarmsView: View {
                     Text(alarm.time, format: .dateTime.hour().minute())
                         .font(.system(.largeTitle, design: .rounded, weight: .medium).monospacedDigit())
                     if alarm.days != 0 || alarm.hasOwnName {
-                        HStack(spacing: 10) {
-                            if alarm.days != 0 { AlarmDays(days: alarm.days) }
-                            if alarm.hasOwnName { Text(alarm.name).lineLimit(1) }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) { details(alarm) }
+                            VStack(alignment: .leading, spacing: 2) { details(alarm) }
                         }
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -69,6 +71,13 @@ struct AlarmsView: View {
             .labelsHidden()
         }
         .padding(.vertical, 4)
+    }
+}
+
+private extension AlarmsView {
+    @ViewBuilder func details(_ alarm: BandAlarm) -> some View {
+        if alarm.days != 0 { AlarmDays(days: alarm.days).fixedSize() }
+        if alarm.hasOwnName { Text(alarm.name).lineLimit(1) }
     }
 }
 
