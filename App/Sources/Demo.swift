@@ -32,6 +32,10 @@ struct Demo {
         case "pulsera-liberada": BandLink(store: store, demo: .released)
         case "emparejar": BandLink(store: store, demo: .noBand) { $0.demoFound(bands, account: nil) }
         case "emparejar-cuenta": BandLink(store: store, demo: .noBand) { $0.demoFound(bands, account: "12345678901234567") }
+        case "emparejar-fallo": BandLink(store: store, demo: .failed(.other("La pulsera no respondió"))) {
+            $0.demoFirstTime()
+            $0.demoLog([(.info, "Conectada"), (.error, "La pulsera no respondió")])
+        }
         case "error": BandLink(store: store, demo: .failed(.pairingReplaced))
         case "en-vivo": BandLink(store: store, demo: .ready) { $0.demoHeartRate((0..<90).map { 68 + Int(6 * sin(Double($0) / 7)) + $0 % 3 }) }
         case "registro": BandLink(store: store, demo: .ready) {

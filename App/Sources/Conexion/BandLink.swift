@@ -141,6 +141,8 @@ final class BandLink: NSObject {
         isSearching = true
     }
 
+    func demoFirstTime() { hasPaired = false }
+
     func demoHeartRate(_ values: [Int]) {
         let start = Date().addingTimeInterval(-TimeInterval(values.count))
         heartRateHistory = values.enumerated().map {
@@ -421,6 +423,7 @@ final class BandLink: NSObject {
         firstConnectTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
             guard !Task.isCancelled, let self, self.state == .connecting, !self.hasPaired else { return }
+            self.note(.error, "No se encontró la pulsera")
             self.giveUp(.other("No se encontró la pulsera"))
         }
     }

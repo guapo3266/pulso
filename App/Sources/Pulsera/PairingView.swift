@@ -41,6 +41,12 @@ struct PairingView: View {
                 if canCancel {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar", role: .cancel) { link.chooseAgain() } }
                 }
+                // The other way to it is in the tabs, which only come once a pairing has worked
+                if !link.log.entries.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink { TechnicalLogView() } label: { Label("Registro técnico", systemImage: "doc.text") }
+                    }
+                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Listo", systemImage: "checkmark") { isWriting = false }

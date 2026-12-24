@@ -22,7 +22,7 @@ shot() { # name, screen
   xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
 }
 
-SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-liberada emparejar emparejar-cuenta registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
+SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-liberada emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
 for SCREEN in $SCREENS; do shot "$SCREEN-claro" "$SCREEN"; done
 xcrun simctl ui "$DEVICE" appearance dark
 for SCREEN in $SCREENS; do shot "$SCREEN-oscuro" "$SCREEN"; done
