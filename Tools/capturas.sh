@@ -1,9 +1,10 @@
 #!/bin/sh
-# Screenshots of the app with made-up data (-demo): every screen in light and dark, the main ones with large text.
-#   sh Tools/capturas.sh Pulso.app output-folder
+# Screenshots of the app with made-up data (-demo), in one look: claro, oscuro or grande (large text, main screens only).
+#   sh Tools/capturas.sh Pulso.app output-folder claro
 set -e
 APP="$1"
 OUT="$2"
+LOOK="$3"
 ID=io.github.guapo3266.pulso
 mkdir -p "$OUT"
 
@@ -23,11 +24,13 @@ shot() { # name, screen
 }
 
 SCREENS="hoy hoy-abajo sueno sueno-abajo pulsera pulsera-liberada emparejar emparejar-cuenta registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error"
-for MODE in light dark; do
-  xcrun simctl ui "$DEVICE" appearance "$MODE"
-  for SCREEN in $SCREENS; do shot "$SCREEN-$MODE" "$SCREEN"; done
-done
-xcrun simctl ui "$DEVICE" appearance light
-xcrun simctl ui "$DEVICE" content_size accessibility-large
-for SCREEN in hoy sueno pulsera pasos emparejar-cuenta; do shot "$SCREEN-grande" "$SCREEN"; done
+case "$LOOK" in
+  oscuro) xcrun simctl ui "$DEVICE" appearance dark ;;
+  *) xcrun simctl ui "$DEVICE" appearance light ;;
+esac
+if [ "$LOOK" = grande ]; then
+  xcrun simctl ui "$DEVICE" content_size accessibility-large
+  SCREENS="hoy sueno pulsera pasos emparejar-cuenta en-vivo"
+fi
+for SCREEN in $SCREENS; do shot "$SCREEN-$LOOK" "$SCREEN"; done
 ls "$OUT" | wc -l
