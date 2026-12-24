@@ -17,7 +17,7 @@ struct LiveHeartRateView: View {
                 ContentUnavailableView {
                     Label("No se pudo medir", systemImage: "heart.slash")
                 } actions: {
-                    Button("Reintentar", action: start).buttonStyle(.glassProminent)
+                    Button("Reintentar", action: start).mainAction()
                 }
             } else {
                 measurement
@@ -47,6 +47,7 @@ struct LiveHeartRateView: View {
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: Double(link.heartRate ?? 0)))
                 .animation(.snappy, value: link.heartRate)
+                .padding(.vertical, -12)
                 .overlay { if link.heartRate == nil { ProgressView().controlSize(.large) } }
             Text("lpm")
                 .font(.system(.title2, design: .rounded, weight: .semibold))

@@ -70,7 +70,7 @@ struct MetricDetailView: View {
             }
             MetricChart(history: history, selected: selected)
                 .chartXSelection(value: $touched)
-                .frame(height: 300)
+                .frame(height: 340)
                 .id(history.interval)
                 .transition(.opacity)
                 .accessibilityLabel("Gráfica de \(metric.name)")
@@ -98,8 +98,7 @@ struct MetricDetailView: View {
             Label("En vivo", systemImage: "heart.fill")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
-        .controlSize(.large)
+        .mainAction()
     }
 }
 

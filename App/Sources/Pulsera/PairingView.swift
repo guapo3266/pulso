@@ -11,27 +11,28 @@ struct PairingView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 28) {
-                    BandDrawing(face: link.state.face(battery: nil, isSyncing: false, progress: nil), height: 230)
-                    if link.state == .noBand {
-                        VStack(spacing: 12) {
-                            field
-                            ForEach(link.found) { row($0) }
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 32) {
+                        BandDrawing(face: link.state.face(battery: nil, isSyncing: false, progress: nil), height: 270)
+                        if link.state == .noBand {
+                            VStack(spacing: 12) {
+                                field
+                                ForEach(link.found) { row($0) }
+                            }
+                            .transition(.opacity)
+                        } else {
+                            BandRecovery().transition(.opacity)
                         }
-                        .transition(.opacity)
-                    } else {
-                        BandRecovery().transition(.opacity)
                     }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                    .animation(.smooth, value: link.state)
+                    .animation(.smooth, value: link.found)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 24)
-                .animation(.smooth, value: link.state)
-                .animation(.smooth, value: link.found)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .frame(maxWidth: .infinity)
             .background(Color.backdrop)
             .toolbar {
                 if canCancel {
@@ -71,6 +72,7 @@ struct PairingView: View {
             Image(systemName: "person.crop.circle")
                 .foregroundStyle(.secondary)
                 .imageScale(.large)
+                .frame(width: 24)
             TextField("ID de cuenta de Huawei", text: $typed, axis: .vertical)
                 .font(.body.monospacedDigit())
                 .keyboardType(.numberPad)
@@ -108,9 +110,10 @@ struct PairingView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "applewatch.side.right")
+                Image(systemName: "applewatch")
                     .imageScale(.large)
                     .foregroundStyle(.tint)
+                    .frame(width: 24)
                 Text(band.name)
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 8)
@@ -119,6 +122,7 @@ struct PairingView: View {
                     .foregroundStyle(.tertiary)
             }
             .frame(minHeight: 32)
+            .opacity(account == nil ? 0.45 : 1)
             .card(padding: 14)
         }
         .buttonStyle(CardButtonStyle())

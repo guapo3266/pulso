@@ -148,13 +148,13 @@ private struct NightHeader: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Figure(Quantity.duration(minutes: night.asleepMinutes), style: .largeTitle, unitStyle: .title3)
-                Text((night.interval.start..<night.interval.end).formatted(.interval.hour().minute()))
+                Text(night.interval.hours)
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Dormido")
-            .accessibilityValue("\(night.asleepMinutes.spokenMinutes), de \(night.interval.start.formatted(date: .omitted, time: .shortened)) a \(night.interval.end.formatted(date: .omitted, time: .shortened))")
+            .accessibilityValue("\(night.asleepMinutes.spokenMinutes), \(night.interval.hours)")
             Spacer(minLength: 12)
             if let score = night.score { ScoreRing(score: score) }
         }
@@ -312,7 +312,7 @@ private struct NapCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Figure(Quantity.duration(minutes: nap.asleepMinutes))
                 Spacer(minLength: 8)
-                Text((nap.interval.start..<nap.interval.end).formatted(.interval.hour().minute()))
+                Text(nap.interval.hours)
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

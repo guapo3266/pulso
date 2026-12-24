@@ -212,8 +212,7 @@ private struct EmptyHistory: View {
             BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
             if link.state == .ready {
                 Button("Sincronizar", systemImage: "arrow.triangle.2.circlepath") { link.sync() }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
+                    .mainAction()
                     .disabled(link.isSyncing)
             } else {
                 BandRecovery()

@@ -49,11 +49,14 @@ struct CardTitle: View {
     // Only when it is not today's
     var day: Date?
 
+    // Symbols differ in size: a fixed one keeps the names and the cards of a row aligned
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 20
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(spacing: 6) {
             Image(systemName: icon)
                 .foregroundStyle(color)
-                .imageScale(.medium)
+                .frame(width: iconSize, height: iconSize)
             Text(name)
             Spacer(minLength: 0)
             if let day {
@@ -111,6 +114,20 @@ struct Figure: View {
             result += unit
         }
         return result
+    }
+}
+
+extension View {
+    // The one thing to do on a screen
+    func mainAction() -> some View {
+        buttonStyle(.glassProminent).controlSize(.large).tint(.action).fontWeight(.semibold)
+    }
+}
+
+extension DateInterval {
+    // "23:17 – 5:02", without the dates even past midnight
+    var hours: String {
+        "\(start.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))"
     }
 }
 

@@ -50,9 +50,8 @@ struct BandRecovery: View {
     }
 
     private func main(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+        Button(action: action) { Text(title).frame(minWidth: 140) }
+            .mainAction()
     }
 
     private static func openPulso() {

@@ -42,14 +42,16 @@ struct Hypnogram: View {
             var steps = Path()
             var bars: [(CGRect, Color)] = []
             var previous: (end: Int, y: CGFloat)?
+            let height = lane * thickness
             for block in session.blocks {
                 guard let row = lanes.firstIndex(of: block.stage) else { continue }
                 let y = lane * (CGFloat(row) + 0.5)
                 if let previous, block.start - previous.end < 60 {
-                    steps.move(to: CGPoint(x: x(block.start), y: previous.y))
-                    steps.addLine(to: CGPoint(x: x(block.start), y: y))
+                    // From edge to edge, a little into the rounded corners
+                    let inset = (height / 2 - 3) * (y > previous.y ? 1 : -1)
+                    steps.move(to: CGPoint(x: x(block.start), y: previous.y + inset))
+                    steps.addLine(to: CGPoint(x: x(block.start), y: y - inset))
                 }
-                let height = lane * thickness
                 let width = max(2, x(block.end) - x(block.start) - 1)
                 bars.append((CGRect(x: x(block.start) + 0.5, y: y - height / 2, width: width, height: height), block.stage.color))
                 previous = (block.end, y)

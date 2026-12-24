@@ -102,13 +102,13 @@ struct MetricChart: View {
 
     private func restingLine(_ resting: Int) -> some ChartContent {
         RuleMark(y: .value("Reposo", resting))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.secondary)
             .lineStyle(StrokeStyle(lineWidth: isCompact ? 1 : 1.5, dash: [5, 4]))
     }
 
     private func cursor(_ point: MetricHistory.Point) -> some ChartContent {
         RuleMark(x: .value("Elegido", point.middle))
-            .foregroundStyle(.secondary.opacity(0.5))
+            .foregroundStyle(Color.secondary.opacity(0.6))
             .lineStyle(StrokeStyle(lineWidth: 1))
     }
 
@@ -152,7 +152,7 @@ struct MetricChart: View {
         switch history.range {
         case .day:
             AxisMarks(values: .stride(by: .hour, count: 6)) {
-                AxisGridLine(stroke: line)
+                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
                 AxisValueLabel(format: .dateTime.hour(), anchor: .topLeading)
             }
         case .week:
@@ -160,9 +160,10 @@ struct MetricChart: View {
                 AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
             }
         case .month:
-            AxisMarks(values: .stride(by: .day, count: 7)) {
-                AxisGridLine(stroke: line)
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: .topLeading)
+            AxisMarks(values: .stride(by: .day, count: 7)) { week in
+                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
+                // The two days left at the end have no room for theirs
+                if week.index < 4 { AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: .topLeading) }
             }
         }
     }
@@ -173,17 +174,17 @@ struct MetricChart: View {
         case .stress:
             // Where one level ends and the next begins
             AxisMarks(position: .trailing, values: [0, 30, 60, 80]) {
-                AxisGridLine(stroke: line)
+                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
                 AxisValueLabel()
             }
         case .oxygen:
             AxisMarks(position: .trailing, values: .stride(by: 5)) {
-                AxisGridLine(stroke: line)
+                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
                 AxisValueLabel()
             }
         default:
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
-                AxisGridLine(stroke: line)
+                AxisGridLine(stroke: line).foregroundStyle(.quaternary)
                 AxisValueLabel()
             }
         }

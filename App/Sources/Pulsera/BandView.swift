@@ -12,7 +12,7 @@ struct BandView: View {
                     if link.state == .ready { ready } else { BandRecovery() }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .padding(.bottom, 8)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }
@@ -26,6 +26,7 @@ struct BandView: View {
                     }
             }
         }
+        .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle(link.info?.name ?? "Pulsera")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: link.state) { old, new in old != new && new == .ready }
@@ -54,12 +55,12 @@ struct BandView: View {
 
     @ViewBuilder private var actions: some View {
         Button { link.sync() } label: { Text("Sincronizar").frame(minWidth: 110) }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+            .mainAction()
             .disabled(link.isSyncing)
         Button { link.release() } label: { Text("Liberar").frame(minWidth: 110) }
             .buttonStyle(.glass)
             .controlSize(.large)
+            .fontWeight(.semibold)
     }
 }
 
