@@ -23,11 +23,16 @@ xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged 
 xcrun simctl install "$DEVICE" "$APP"
 for SERVICE in bluetooth-peripheral location; do xcrun simctl privacy "$DEVICE" grant $SERVICE "$ID" 2>/dev/null || true; done
 
-# Whether there is anything but one flat color in the middle of the picture: until the app draws, there is not
-drawn() { # picture
+# The middle of a picture, small enough to compare
+middle() { # picture, result
   sips -c 1600 1000 "$1" --out middle.png > /dev/null 2>&1
-  sips -z 160 100 -s format bmp middle.png --out middle.bmp > /dev/null 2>&1
-  [ "$(od -An -v -tx4 -j 200 middle.bmp | tr -s ' ' '\n' | sort -u | wc -l)" -gt 8 ]
+  sips -z 160 100 -s format bmp middle.png --out "$2" > /dev/null 2>&1
+}
+
+# Whether it is the app and has drawn something. Before that there is the home screen, and then one flat color.
+drawn() { # picture
+  middle "$1" middle.bmp
+  ! cmp -s middle.bmp home.bmp && [ "$(od -An -v -tx4 -j 200 middle.bmp | tr -s ' ' '\n' | sort -u | wc -l)" -gt 8 ]
 }
 
 # A slow Mac can take many seconds to open the app, so no fixed wait is long enough
@@ -42,6 +47,7 @@ shot() { # name, screen
   done
   sleep 2 # for what moves on its way in
   xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
+  drawn "$OUT/$1.png" || BLANK="$BLANK $1" # it closed by itself
   echo "$1: $TRY"
 }
 
@@ -53,6 +59,10 @@ for LOOK in $LOOKS; do
   case $LOOK in grande) SIZE=accessibility-large ;; *) SIZE=large ;; esac
   xcrun simctl ui "$DEVICE" appearance $MODE
   xcrun simctl ui "$DEVICE" content_size $SIZE
+  xcrun simctl terminate "$DEVICE" "$ID" > /dev/null 2>&1 || true
+  sleep 4
+  xcrun simctl io "$DEVICE" screenshot home.png > /dev/null 2>&1
+  middle home.png home.bmp
   for SCREEN in $SCREENS; do
     case "$LOOK $LARGE " in grande*" $SCREEN "*|claro*|oscuro*) shot "$SCREEN-$LOOK" "$SCREEN" ;; esac
   done
