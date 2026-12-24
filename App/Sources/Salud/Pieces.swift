@@ -50,10 +50,10 @@ struct CardTitle: View {
     var day: Date?
 
     // Symbols differ in size: a fixed one keeps the names and the cards of a row aligned
-    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 22
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             Image(systemName: icon)
                 .foregroundStyle(color)
                 .frame(width: iconSize, height: iconSize)

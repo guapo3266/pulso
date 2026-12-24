@@ -5,8 +5,8 @@ struct BandView: View {
     @State private var isForgetting = false
 
     var body: some View {
-        List {
-            Section {
+        ScrollView {
+            VStack(spacing: 12) {
                 VStack(spacing: 24) {
                     BandDrawing(face: link.state.face(battery: link.battery, isSyncing: link.isSyncing, progress: link.syncProgress))
                     switch link.state {
@@ -15,22 +15,38 @@ struct BandView: View {
                     default: BandRecovery()
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 8)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-            Section {
-                NavigationLink("Registro técnico") { TechnicalLogView() }
-            }
-            Section {
-                Button("Olvidar pulsera", role: .destructive) { isForgetting = true }
-                    .confirmationDialog("Habrá que emparejarla otra vez. El historial no se borra.", isPresented: $isForgetting, titleVisibility: .visible) {
-                        Button("Olvidar pulsera", role: .destructive) { link.forgetBand() }
+                .padding(.vertical, 24)
+                NavigationLink {
+                    TechnicalLogView()
+                } label: {
+                    HStack {
+                        Text("Registro técnico")
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
                     }
+                    .frame(minHeight: 24)
+                    .card(padding: 14)
+                }
+                .buttonStyle(CardButtonStyle())
+                Button(role: .destructive) { isForgetting = true } label: {
+                    Text("Olvidar pulsera")
+                        .foregroundStyle(.red)
+                        .frame(minHeight: 24)
+                        .card(padding: 14)
+                }
+                .buttonStyle(CardButtonStyle())
+                .confirmationDialog("Habrá que emparejarla otra vez. El historial no se borra.", isPresented: $isForgetting, titleVisibility: .visible) {
+                    Button("Olvidar pulsera", role: .destructive) { link.forgetBand() }
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+            .animation(.smooth, value: link.state)
         }
-        .contentMargins(.top, 8, for: .scrollContent)
+        .frame(maxWidth: .infinity)
+        .background(Color.backdrop)
         .navigationTitle(link.info?.name ?? "Pulsera")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: link.state) { old, new in old != new && new == .ready }
@@ -46,6 +62,7 @@ struct BandView: View {
             } else if let problem = link.syncProblem {
                 Label("No se pudo leer: \(problem.lowercased())", systemImage: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
             } else {
                 lastSync

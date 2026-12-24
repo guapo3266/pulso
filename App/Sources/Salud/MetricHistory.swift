@@ -187,7 +187,7 @@ extension MetricHistory {
         let when = switch (range, shape) {
         case (.day, .bars): (point.time.start..<point.time.end).formatted(.interval.hour().minute())
         case (.day, _): point.time.start.formatted(.dateTime.hour().minute())
-        default: point.time.start.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)).firstUppercased
+        default: point.time.start.dayTitle()
         }
         let note = point.metres.map { Readout.Note.distance($0) } ?? point.resting.map { Readout.Note.resting($0) }
         if shape == .ranges, let span = point.span { return readout(span, when: when, note: note) }
@@ -197,7 +197,7 @@ extension MetricHistory {
     private var when: String {
         switch range {
         case .day:
-            interval.start.dayTitle
+            interval.start.dayTitle()
         case .week, .month:
             (interval.start..<interval.end.addingTimeInterval(-3600)).formatted(.interval.day().month(.abbreviated))
         }
@@ -242,6 +242,8 @@ extension String {
 }
 
 extension Date {
-    // "Jueves, 24 dic"
-    var dayTitle: String { formatted(.dateTime.weekday(.wide).day().month(.abbreviated)).firstUppercased }
+    // "Jueves, 24 dic", or "Jue, 24 dic" where that does not fit
+    func dayTitle(short: Bool = false) -> String {
+        formatted(.dateTime.weekday(short ? .abbreviated : .wide).day().month(.abbreviated)).firstUppercased
+    }
 }

@@ -33,7 +33,7 @@ struct SleepView: View {
         }
         .frame(maxWidth: .infinity)
         .background(Color.backdrop)
-        .navigationTitle((night?.day ?? today).dayTitle)
+        .navigationTitle((night?.day ?? today).dayTitle(short: typeSize.isAccessibilitySize))
         .followsToday($today)
         .sensoryFeedback(.selection, trigger: chosen)
         .task(id: Load(revision: model.revision, today: today)) {
@@ -126,7 +126,7 @@ private struct NightStrip: View {
                 Text(night.day, format: .dateTime.weekday(.narrow))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(isChosen ? AnyShapeStyle(Color.backdrop) : AnyShapeStyle(.secondary))
-                    .frame(width: letterHeight, height: letterHeight)
+                    .frame(width: min(40, letterHeight), height: min(40, letterHeight))
                     .background { if isChosen { Circle().fill(Color.primary) } }
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
@@ -135,7 +135,7 @@ private struct NightStrip: View {
         }
         .buttonStyle(.plain)
         .disabled(night.sessions.isEmpty)
-        .accessibilityLabel(night.day.dayTitle)
+        .accessibilityLabel(night.day.dayTitle())
         .accessibilityValue(night.sessions.isEmpty ? "Sin datos" : night.asleepMinutes.spokenMinutes)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }

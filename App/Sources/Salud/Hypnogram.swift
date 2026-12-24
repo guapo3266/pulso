@@ -102,10 +102,13 @@ struct NightChart: View {
 
     private func label(_ lane: SleepStage) -> some View {
         let minutes = session.minutes(inLane: lane)
-        return VStack(alignment: .leading, spacing: 1) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(alignment: .firstTextBaseline)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
+        return layout {
             Text(lane.name)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Figure(Quantity.duration(minutes: minutes), style: .subheadline, unitStyle: .caption)
         }
         .accessibilityElement(children: .ignore)

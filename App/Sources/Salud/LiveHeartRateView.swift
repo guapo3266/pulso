@@ -17,7 +17,7 @@ struct LiveHeartRateView: View {
                 ContentUnavailableView {
                     Label("No se pudo medir", systemImage: "heart.slash")
                 } actions: {
-                    Button("Reintentar", action: start).mainAction()
+                    Button("Reintentar", action: start).mainAction().padding(.top, 12)
                 }
             } else {
                 measurement

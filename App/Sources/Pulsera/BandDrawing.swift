@@ -30,7 +30,8 @@ struct BandDrawing: View {
                 .frame(width: size.width * 0.92, height: size.height * 0.955)
         }
         .frame(height: height)
-        .opacity(face == .away ? 0.55 : 1)
+        .compositingGroup()
+        .opacity(face == .away ? 0.45 : 1)
         .animation(.smooth, value: face)
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore)
@@ -66,9 +67,9 @@ struct BandDrawing: View {
             ProgressView().controlSize(.large)
         case .confirm:
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: height * 0.17))
+                .font(.system(size: height * 0.2))
                 .foregroundStyle(.white, .green)
-                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                .symbolEffect(.pulse.wholeSymbol, options: .repeating, isActive: !reduceMotion)
         case .away:
             symbol("arrow.up.forward")
         case .problem:

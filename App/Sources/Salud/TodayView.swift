@@ -24,8 +24,8 @@ struct TodayView: View {
         }
         .frame(maxWidth: .infinity)
         .background(Color.backdrop)
-        .navigationTitle(today.dayTitle)
-        .toolbar { BandStatus() }
+        .navigationTitle(today.dayTitle(short: typeSize.isAccessibilitySize))
+        .toolbar { if overview?.isEmpty != true { BandStatus() } }
         .refreshable { await link.syncAndWait() }
         .followsToday($today)
         .task(id: Load(revision: model.revision, today: today)) {
@@ -175,7 +175,7 @@ private struct BandStatus: ToolbarContent {
         case .ready:
             guard let battery = link.battery, battery <= 15 else { return nil }
             return ("battery.25percent", "Batería de la pulsera, \(battery) por ciento")
-        case .released: return ("applewatch.and.arrow.forward", "Pulsera en Huawei Health")
+        case .released: return ("applewatch.slash", "Pulsera en Huawei Health")
         case .failed: return ("exclamationmark.applewatch", "Problema con la pulsera")
         default: return ("applewatch.slash", "Pulsera desconectada")
         }

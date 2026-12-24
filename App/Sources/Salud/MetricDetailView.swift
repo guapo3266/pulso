@@ -70,7 +70,7 @@ struct MetricDetailView: View {
             }
             MetricChart(history: history, selected: selected)
                 .chartXSelection(value: $touched)
-                .frame(height: 340)
+                .frame(height: 360)
                 .id(history.interval)
                 .transition(.opacity)
                 .accessibilityLabel("Gráfica de \(metric.name)")
@@ -117,7 +117,7 @@ private struct ReadoutHeader<Steps: View>: View {
                     .font(.subheadline.weight(.medium).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
-                steps.padding(.trailing, -12)
+                steps.padding(.trailing, -12).padding(.vertical, -8)
             }
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))

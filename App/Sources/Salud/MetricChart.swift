@@ -151,7 +151,7 @@ struct MetricChart: View {
         switch history.range {
         case .day:
             AxisMarks(values: .stride(by: .hour, count: 6)) {
-                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
                 AxisValueLabel(format: .dateTime.hour(), anchor: .topLeading)
             }
         case .week:
@@ -160,7 +160,7 @@ struct MetricChart: View {
             }
         case .month:
             AxisMarks(values: .stride(by: .day, count: 7)) { week in
-                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
                 // The two days left at the end have no room for theirs
                 if week.index < 4 { AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: .topLeading) }
             }
@@ -173,17 +173,17 @@ struct MetricChart: View {
         case .stress:
             // Where one level ends and the next begins
             AxisMarks(position: .trailing, values: [0, 30, 60, 80]) {
-                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
                 AxisValueLabel()
             }
         case .oxygen:
             AxisMarks(position: .trailing, values: .stride(by: 5)) {
-                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
                 AxisValueLabel()
             }
         default:
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) {
-                AxisGridLine(stroke: hairline).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
                 AxisValueLabel()
             }
         }

@@ -27,6 +27,7 @@ struct BandRecovery: View {
                     Button("Reintentar") { link.pairAgain() }
                         .buttonStyle(.glass)
                         .controlSize(.large)
+                        .fontWeight(.semibold)
                 case .failed(.other):
                     main("Reintentar") { link.pairAgain() }
                 case .noBand, .connecting, .pairing, .ready:
