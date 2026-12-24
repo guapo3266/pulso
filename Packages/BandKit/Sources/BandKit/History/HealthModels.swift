@@ -87,7 +87,9 @@ struct SleepSession: Codable, Equatable {
                 if piece.start > last.end {
                     last.segments.append(Segment(stage: .awake, start: last.end, minutes: (piece.start - last.end) / 60))
                 }
-                last.segments.append(piece)
+                // Only what the earlier pieces did not cover
+                let start = max(piece.start, last.end)
+                last.segments.append(Segment(stage: piece.stage, start: start, minutes: (piece.end - start) / 60))
                 last.end = piece.end
                 sessions[sessions.count - 1] = last
             } else {

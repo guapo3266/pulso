@@ -61,7 +61,8 @@ enum FileDownload {
                 .with(0x03, [file.id])
                 .with(0x04, .bigEndian(UInt32(truncatingIfNeeded: file.size)))
             if let source = tlv.value(0x08), let destination = tlv.value(0x09) {
-                reply = reply.with(0x08, source).with(0x09, destination).with(0x0A, tlv.value(0x0A) ?? []).with(0x0B, tlv.value(0x0B) ?? [])
+                reply = reply.with(0x08, source).with(0x09, destination)
+                for tag in [UInt8(0x0A), 0x0B] { tlv.value(tag).map { reply = reply.with(tag, $0) } }
             }
             return reply.with(0x0D, [status])
         }
@@ -130,7 +131,10 @@ extension HuaweiSession {
         defer { activeFile = nil }
 
         let response = try await request(FileDownload.serviceId, FileDownload.Command.start,
-                                         FileDownload.startRequest(kind, from: start, to: end), label: kind.name, timeout: 12)
+                                         FileDownload.startRequest(kind, from: start, to: end), label: kind.name, timeout: 12) {
+            // A late answer about another file must not pass for this one
+            ($0.tlv.flatMap(FileDownload.File.init)?.type ?? kind.type) == kind.type
+        }
         let code = response.resultCode
         if code == FileDownload.nothingNew { return nil }
         if let code, code != HuaweiPacket.resultSuccess { throw HuaweiAuthError.watchError(String(format: "%@ (0x%X)", kind.name, code)) }

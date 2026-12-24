@@ -78,6 +78,8 @@ enum HCrypto {
     }
 
     private static func cbc(_ operation: CCOperation, _ data: [UInt8], key: [UInt8], iv: [UInt8]) throws -> [UInt8] {
+        // CCCrypt reads 16 bytes whatever it is given
+        guard iv.count == kCCBlockSizeAES128 else { throw HuaweiAuthError.crypto("CBC IV of \(iv.count) B") }
         var out = [UInt8](repeating: 0, count: data.count + kCCBlockSizeAES128)
         var outLength = 0
         let status = CCCrypt(operation, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
@@ -322,9 +324,6 @@ struct HiChainMessage {
         guard let raw = tlv.value(0x01) else {
             throw HuaweiAuthError.unexpected("HiChain reply has no JSON (0x01)")
         }
-        if let object = try? JSONSerialization.jsonObject(with: Data(raw)) as? [String: Any], let code = object["groupErrorMsg"] {
-            throw HuaweiAuthError.pairingReplaced("\(code)")
-        }
         let envelope: HiChainJSON.Envelope
         do {
             envelope = try HiChainJSON.decodeEnvelope(raw)
@@ -332,6 +331,7 @@ struct HiChainMessage {
             throw HuaweiAuthError.unexpected("HiChain JSON could not be decoded: \(error)")
         }
         report(envelope.report.summary, envelope.report.adjusted)
+        if let code = envelope.value["groupErrorMsg"] { throw HuaweiAuthError.pairingReplaced("\(code)") }
         let payload = envelope.payload
         if let error = HiChainJSON.errorText(envelope.value) ?? HiChainJSON.errorText(payload) {
             throw HuaweiAuthError.watchError("HiChain errorCode \(error)")

@@ -30,12 +30,15 @@ actor HistoryStore {
         }
     }
 
-    // A session replaces the ones it overlaps, except that the old records never replace a full night
+    // A session replaces the ones it overlaps, except that the old records never replace a full night, nor a night they
+    // only bring a part of: a reading may begin in the middle of one
     func add(_ sessions: [SleepSession]) throws {
         for session in sessions where session.end > session.start {
             let nearby = (HistoryFiles.key(session.start) - 1)...(HistoryFiles.key(session.end) + 2)
             let overlapping = try nearby.flatMap { try day($0).sleep }.filter { $0.start < session.end && session.start < $0.end }
-            guard !overlapping.contains(where: { $0.source.rawValue > session.source.rawValue }) else { continue }
+            guard session.source == .sequence || !overlapping.contains(where: {
+                $0.source == .sequence || ($0.start <= session.start && session.end <= $0.end)
+            }) else { continue }
             let home = HistoryFiles.key(session.end)
             for key in nearby {
                 try update(key) { day in
@@ -81,7 +84,8 @@ actor HistoryStore {
         let totals = (try? files.totals()) ?? [:]
         var result: [DaySummary] = []
         var start = calendar.startOfDay(for: interval.start)
-        while start < interval.end, let next = calendar.date(byAdding: .day, value: 1, to: start) {
+        // startOfDay again: where the clocks change at midnight a day begins at 1:00, and the ones after it must not
+        while start < interval.end, let next = calendar.date(byAdding: .day, value: 1, to: start).map({ calendar.startOfDay(for: $0) }) {
             let day = DateInterval(start: start, end: next)
             let summary = DaySummary(day: start, samples: samples(in: day), stress: stress(in: day), sleep: sleep(in: day),
                                      totals: totals[Self.dayName(start, calendar)])

@@ -88,8 +88,9 @@ enum HiChainJSON {
             throw DecodeError.notAnObject(report, firstByte: "a non-object value")
         }
         report.topLevelKeys = value.keys.sorted()
-        // An error reply may carry its errorCode at the top level with no payload; the caller reports it
-        guard let payload = value["payload"] as? [String: Any] ?? (errorText(value) != nil ? [:] : nil) else {
+        // An error reply may carry its errorCode or groupErrorMsg at the top level with no payload; the caller reports it
+        let isError = errorText(value) != nil || value["groupErrorMsg"] != nil
+        guard let payload = value["payload"] as? [String: Any] ?? (isError ? [:] : nil) else {
             throw DecodeError.noPayload(report, found: typeName(value["payload"]))
         }
         report.payloadKeys = payload.keys.sorted()

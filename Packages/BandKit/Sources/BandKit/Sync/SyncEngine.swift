@@ -26,7 +26,8 @@ struct SyncEngine {
             do {
                 try await work()
                 changed()
-            } catch HuaweiSessionError.disconnected {
+            } catch HuaweiSessionError.disconnected, HuaweiSessionError.notPaired {
+                // Not paired any more: the connection went while something was being stored
                 throw HuaweiSessionError.disconnected
             } catch {
                 session.log(.error, "\(name): \(error)")
