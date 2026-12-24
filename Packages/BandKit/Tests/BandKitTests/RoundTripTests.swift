@@ -3,6 +3,8 @@ import XCTest
 
 // Fixed seeds: a failure can be repeated
 final class RoundTripTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
     private func randomTLV(_ random: inout SeededRandom, items: Int = 8, largest: Int = 300) -> [(UInt8, [UInt8])] {
         (0..<Int.random(in: 1...items, using: &random)).map { _ in
             // Tag 0 at the very end would pass for padding

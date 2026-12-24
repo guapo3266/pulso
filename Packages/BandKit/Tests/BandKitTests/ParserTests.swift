@@ -306,6 +306,7 @@ final class HealthDataTests: XCTestCase {
     }
 
     func testNightsFromAnyPiecesHaveNoMinuteTwice() {
+        continueAfterFailure = false
         var random = SeededRandom(6)
         for _ in 0..<500 {
             let pieces = (0..<Int.random(in: 0...12, using: &random)).map { _ in
