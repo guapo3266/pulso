@@ -23,10 +23,26 @@ xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged 
 xcrun simctl install "$DEVICE" "$APP"
 for SERVICE in bluetooth-peripheral location; do xcrun simctl privacy "$DEVICE" grant $SERVICE "$ID" 2>/dev/null || true; done
 
+# Whether there is anything but one flat color in the middle of the picture: until the app draws, there is not
+drawn() { # picture
+  sips -c 1600 1000 "$1" --out middle.png > /dev/null 2>&1
+  sips -z 160 100 -s format bmp middle.png --out middle.bmp > /dev/null 2>&1
+  [ "$(od -An -v -tx4 -j 200 middle.bmp | tr -s ' ' '\n' | sort -u | wc -l)" -gt 8 ]
+}
+
+# A slow Mac can take many seconds to open the app, so no fixed wait is long enough
+BLANK=""
 shot() { # name, screen
   xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "(es)" -AppleLocale es_ES > /dev/null
-  sleep 3
+  TRY=1
+  while xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1; ! drawn "$OUT/$1.png"; do
+    if [ $TRY -ge 40 ]; then BLANK="$BLANK $1"; return 0; fi
+    TRY=$((TRY + 1))
+    sleep 1
+  done
+  sleep 2 # for what moves on its way in
   xcrun simctl io "$DEVICE" screenshot "$OUT/$1.png" > /dev/null 2>&1
+  echo "$1: $TRY"
 }
 
 # PANTALLAS: only these, to look at a change
@@ -42,3 +58,4 @@ for LOOK in $LOOKS; do
   done
 done
 ls "$OUT" | wc -l
+if [ -n "$BLANK" ]; then echo "::error::En blanco:$BLANK"; exit 1; fi
