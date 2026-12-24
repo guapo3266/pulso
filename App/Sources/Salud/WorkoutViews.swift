@@ -76,21 +76,25 @@ struct WorkoutsView: View {
 private struct WorkoutRow: View {
     let workout: Workout
     @ScaledMetric private var iconWidth: CGFloat = 32
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
         HStack(spacing: 14) {
             Image(systemName: workout.sport.icon)
                 .font(.title2)
                 .foregroundStyle(Color.workout)
                 .frame(width: iconWidth)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(workout.sport.name).font(.body.weight(.semibold))
-                Text(workout.date, format: .dateTime.weekday(.abbreviated).day().hour().minute())
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(workout.sport.name).font(.body.weight(.semibold))
+                    Text(workout.date, format: .dateTime.weekday(.abbreviated).day().hour().minute())
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Figure(Quantity.duration(minutes: workout.minutes), style: .title3)
             }
-            Spacer(minLength: 8)
-            Figure(Quantity.duration(minutes: workout.minutes), style: .title3)
         }
         .card()
         .accessibilityElement(children: .combine)
@@ -99,6 +103,7 @@ private struct WorkoutRow: View {
 
 struct WorkoutView: View {
     let workout: Workout
+    @ScaledMetric private var iconHeight: CGFloat = 20
 
     var body: some View {
         ScrollView {
@@ -118,7 +123,7 @@ struct WorkoutView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                     ForEach(facts) { fact in
                         VStack(alignment: .leading, spacing: 8) {
-                            Image(systemName: fact.icon).foregroundStyle(fact.color).font(.subheadline.weight(.semibold))
+                            Image(systemName: fact.icon).foregroundStyle(fact.color).font(.subheadline.weight(.semibold)).frame(height: iconHeight)
                             Figure(fact.value, fact.unit, style: .title2)
                         }
                         .card()
@@ -201,9 +206,10 @@ private struct WorkoutHeartRate: View {
         .chartXScale(domain: workout.interval.start...workout.interval.end)
         .chartYScale(domain: ((beats.map(\.value).min() ?? 60) - 5)...((beats.map(\.value).max() ?? 160) + 5))
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) {
+            // Thirds, so that the last one has room for its label too
+            AxisMarks(values: (0..<3).map { workout.interval.start + workout.interval.duration * Double($0) / 3 }) {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color(uiColor: .separator))
-                AxisValueLabel(format: .dateTime.hour().minute())
+                AxisValueLabel(format: .dateTime.hour().minute(), anchor: .topLeading)
             }
         }
         .chartYAxis {

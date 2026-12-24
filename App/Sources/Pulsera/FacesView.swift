@@ -96,13 +96,15 @@ struct FaceFrame<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let shape = RoundedRectangle(cornerRadius: proxy.size.width * 34 / 194, style: .continuous)
+            // The ring goes around it without moving it
+            let inset: CGFloat = isChosen ? 5 : 0
             content
-                .frame(width: proxy.size.width, height: proxy.size.height)
+                .frame(width: max(0, proxy.size.width - 2 * inset), height: max(0, proxy.size.height - 2 * inset))
                 .background(.black)
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 1) }
                 .contentShape(shape)
-                .padding(isChosen ? 5 : 0)
+                .padding(inset)
                 .overlay {
                     if isChosen {
                         RoundedRectangle(cornerRadius: proxy.size.width * 38 / 194, style: .continuous).strokeBorder(Color.action, lineWidth: 3)

@@ -1,11 +1,13 @@
 # Pulso
 
-La HUAWEI Band 10 en el iPhone, sin nube ni anuncios. Sustituye a Huawei Health para lo diario: pasos, pulso, sueño, oxígeno, HRV y estrés, leídos por Bluetooth y guardados solo en el teléfono. También sus alarmas, sus ajustes, el clima y hacerla sonar cuando se pierde.
+La HUAWEI Band 10 en el iPhone, sin nube ni anuncios. Sustituye a Huawei Health para lo diario: pasos, pulso, sueño, oxígeno, HRV, estrés y entrenamientos, leídos por Bluetooth y guardados solo en el teléfono. También sus alarmas, sus ajustes, el clima, hacerla sonar cuando se pierde y carátulas nuevas: archivos `.hwt` o una foto tuya.
 
 - iOS 26. Hecha para la Band 10 (NOR-B29).
 - Se instala con SideStore, con esta fuente: `https://github.com/guapo3266/pulso/releases/latest/download/apps.json`
 - No hace falta restablecer la pulsera, pero sí el ID de la cuenta Huawei con la que se configuró.
 - **Liberar** deja la pulsera a Huawei Health hasta que la vuelvas a tomar.
+
+**Respaldo** guarda todo el historial en un archivo (JSON, o tablas CSV en un ZIP) y lo vuelve a leer sin duplicar nada. No lleva claves, el ID de cuenta ni ubicaciones, pero sí tus datos de salud, sin cifrar.
 
 El clima es de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Al activarlo, ese servicio recibe tu ubicación aproximada; nada más sale del teléfono.
 
@@ -17,4 +19,4 @@ El proyecto se genera con [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xc
 
 ## Licencia
 
-AGPL-3.0. El protocolo y la conexión vienen de [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios) y [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), ambos AGPL-3.0. Lo que una Band 10 hace distinto se aprendió de [Huawhoop](https://github.com/Kuberwastaken/Huawhoop) y de pruebas en una pulsera real.
+AGPL-3.0. El protocolo y la conexión vienen de [HuaSideload](https://github.com/burak4arslan/huawei-watch-sideload-ios) y [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), ambos AGPL-3.0. Lo que una Band 10 hace distinto se aprendió de [Huawhoop](https://github.com/Kuberwastaken/Huawhoop) y de pruebas en una pulsera real. El formato de las carátulas es el que describe [band9-watchface-generator](https://github.com/daiyuxiang520/band9-watchface-generator) (MIT); su aviso está en [Avisos.md](Avisos.md).
