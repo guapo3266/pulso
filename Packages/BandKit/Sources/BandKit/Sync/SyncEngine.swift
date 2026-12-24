@@ -6,23 +6,34 @@ import Foundation
 struct SyncEngine {
     let session: HuaweiSession
     let store: HistoryStore
-    let capabilities: BandCapabilities
+    // nil while the band has not told them
+    let capabilities: BandCapabilities?
 
     // A band keeps about a week; what is older comes back empty
     static let firstReading: TimeInterval = 14 * 86400
 
     struct Report: Equatable {
+        var parts = 0
         var failed: [String] = []
+        // Of the failed ones, those the band did not answer at all
+        var unanswered = 0
         var isComplete: Bool { failed.isEmpty }
+        var isEmpty: Bool { failed.count == parts }
+        // The link is up and nobody listens at the other end
+        var isDead: Bool { parts > 0 && unanswered == parts }
     }
 
     // `changed` is called whenever there is something new to show. A part that fails is reported and the others go on;
-    // only losing the connection ends it.
-    func run(now: Date = Date(), includingSleep: Bool = true, progress: (Double) -> Void = { _ in }, changed: () -> Void = {}) async throws -> Report {
+    // only losing the connection ends it. The files of stress and sleep, the expensive part, are left out when they were
+    // read less than `filesEvery` seconds ago.
+    func run(now: Date = Date(), filesEvery: TimeInterval = 0, progress: (Double) -> Void = { _ in }, changed: () -> Void = {}) async throws -> Report {
         var report = Report()
         var marks = await store.marks()
 
+        func isDue(_ mark: Date?) -> Bool { mark.map { !(0..<filesEvery).contains(now.timeIntervalSince($0)) } ?? true }
+
         func part(_ name: String, _ work: () async throws -> Void) async throws {
+            report.parts += 1
             do {
                 try await work()
                 changed()
@@ -30,6 +41,7 @@ struct SyncEngine {
                 // Not paired any more: the connection went while something was being stored
                 throw HuaweiSessionError.disconnected
             } catch {
+                if case HuaweiSessionError.timeout = error { report.unanswered += 1 }
                 session.log(.error, "\(name): \(error)")
                 report.failed.append(name)
             }
@@ -49,7 +61,7 @@ struct SyncEngine {
             marks.activity = now
             try await store.set(marks)
         }
-        if capabilities.supports(0x20, 0x09) {
+        if let capabilities, capabilities.supports(0x20, 0x09), isDue(marks.stress) {
             try await part("Estrés") {
                 guard try await file(.stress, since: since(marks.stress, now: now, overlap: 6 * 3600), now: now, read: { bytes in
                     let readings = StressFile.parse(bytes)
@@ -60,8 +72,13 @@ struct SyncEngine {
                 try await store.set(marks)
             }
         }
-        if includingSleep {
+        if isDue(marks.sleep) {
             try await part("Sueño") {
+                // Taken for a band without sequence_data it would be asked for the old records, and the nights it has
+                // would count as read
+                guard let capabilities, !(capabilities.supports(0x01, 0x37) && capabilities.expanded.isEmpty) else {
+                    throw HuaweiSessionError.unsupported("faltan las capacidades")
+                }
                 let start = since(marks.sleep, now: now, overlap: 36 * 3600)
                 if capabilities.has(BandCapabilities.Bit.sequenceSleep) {
                     guard try await file(.sleep, since: start, now: now, read: { bytes in
@@ -85,7 +102,7 @@ struct SyncEngine {
         return max(oldest, mark.addingTimeInterval(-overlap))
     }
 
-    // The bytes are stored before anyone tries to understand them: the band may not hand the file out twice
+    // The bytes are stored before anyone tries to understand them: the band may not hand the file out twice.
     // False when the band never offered it, so the same period has to be asked for again
     private func file(_ kind: FileDownload.Kind, since start: Date, now: Date, read: ([UInt8]) async throws -> Int) async throws -> Bool {
         let downloaded: [UInt8]?
@@ -97,7 +114,10 @@ struct SyncEngine {
         }
         guard let bytes = downloaded else { return true }
         let count = try await read(bytes)
-        session.log(count > 0 ? .success : .error, "\(kind.name): \(count) registros")
+        guard count > 0 || bytes.count <= kind.emptySize else {
+            throw HuaweiAuthError.unexpected("\(kind.name): \(bytes.count) B sin registros conocidos")
+        }
+        session.log(.success, "\(kind.name): \(count) registros")
         return true
     }
 }

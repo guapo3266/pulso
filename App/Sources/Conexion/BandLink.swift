@@ -74,14 +74,21 @@ final class BandLink: NSObject {
     @ObservationIgnored private var session: HuaweiSession!
     @ObservationIgnored private var commands: CommandRunner!
     @ObservationIgnored private var searchTask: Task<Void, Never>?
-    @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var keepAliveTask: Task<Void, Never>?
     @ObservationIgnored private var firstConnectTask: Task<Void, Never>?
     @ObservationIgnored private var channelTask: Task<Void, Never>?
     // The person asked to pair: without it a band without a saved key is not asked for a PIN again and again
     @ObservationIgnored private var pairingRequested = false
     @ObservationIgnored private var failedConnects = 0
+    // Since the last time the band was ready
     @ObservationIgnored private var failedPairings = 0
+    @ObservationIgnored private var hasRenewedLink = false
+    @ObservationIgnored private var hasRenewedForSensor = false
+    @ObservationIgnored private var lastOffer: Date?
+    // Seconds from GMT that the band was told
+    @ObservationIgnored private var sentOffset: Int?
+    // The file is there and could not be read: not to be written over
+    @ObservationIgnored private var isLogUnread = false
 
     private static let service = CBUUID(string: HuaweiUUID.service)
     private static let writeUUID = CBUUID(string: HuaweiUUID.write)
@@ -99,6 +106,9 @@ final class BandLink: NSObject {
         makeSession()
         state = idleState
         central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionRestoreIdentifierKey: "PulsoCentral"])
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(unlocked), name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        center.addObserver(self, selector: #selector(clockChanged), name: UIApplication.significantTimeChangeNotification, object: nil)
     }
 
 #if DEBUG
@@ -145,10 +155,14 @@ final class BandLink: NSObject {
         session.onSecret = { [weak self] in self?.log.hide($0) }
         session.onPairingStage = { [weak self] in self?.state = .pairing($0) }
         session.onHeartRate = { [weak self] in self?.received($0) }
+        session.onHeartRateStuck = { [weak self] in self?.renewLinkForSensor() }
         session.onFileOffered = { [weak self] offer in
-            // The band has a new night: read it the usual way
-            guard offer.file.type == FileDownload.Kind.sleep.type else { return }
-            self?.sync()
+            // The band has a new night: read it the usual way. An offer that comes too late for the reading that asked
+            // for it lands here too, and must not start one reading after another.
+            guard let self, offer.file.type == FileDownload.Kind.sleep.type,
+                  self.lastOffer.map({ Date().timeIntervalSince($0) > 600 }) ?? true else { return }
+            self.lastOffer = Date()
+            self.sync()
         }
         commands = CommandRunner { _ in }
     }
@@ -157,13 +171,16 @@ final class BandLink: NSObject {
 
     private func load() {
         hasPaired = defaults.bool(forKey: Key.paired)
-        // A first pairing that never finished: start again from the list
-        if !hasPaired { policy.forget() }
+        // A first pairing that never finished: start again from the list. Before the first unlock after a restart both
+        // read as empty, and there is nothing to forget.
+        if !hasPaired, policy.band != nil { policy.forget() }
         info = defaults.data(forKey: Key.info).flatMap { try? JSONDecoder().decode(BandInfo.self, from: $0) }
         capabilities = defaults.data(forKey: Key.capabilities).flatMap { try? JSONDecoder().decode(BandCapabilities.self, from: $0) }
         lastSync = defaults.object(forKey: Key.lastSync) as? Date
         battery = defaults.object(forKey: Key.battery) as? Int
-        if let data = try? Data(contentsOf: Self.logFile), let entries = try? JSONDecoder().decode([TechnicalLog.Entry].self, from: data) {
+        let savedLog = try? Data(contentsOf: Self.logFile)
+        isLogUnread = savedLog == nil && FileManager.default.fileExists(atPath: Self.logFile.path)
+        if let savedLog, let entries = try? JSONDecoder().decode([TechnicalLog.Entry].self, from: savedLog) {
             log = TechnicalLog(entries: entries)
         }
         loadAccount()
@@ -193,14 +210,31 @@ final class BandLink: NSObject {
         defaults.set(battery, forKey: Key.battery)
     }
 
+    // iOS may have opened the app before the first unlock after a restart, with nothing readable yet
+    @objc private func unlocked() {
+        if !hasPaired, defaults.bool(forKey: Key.paired) {
+            load()
+            connect(.launch)
+        } else if hasPaired, account == nil {
+            loadAccount()
+            if account != nil, !policy.isReleased { reconnect() }
+        }
+    }
+
     func saveLog() {
-        guard central != nil, let data = try? JSONEncoder().encode(log.entries) else { return }
+        guard central != nil, !isLogUnread, let data = try? JSONEncoder().encode(log.entries) else { return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         try? data.write(to: Self.logFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
+    // What happens behind the person's back would be gone if iOS closed the app
+    private func saveLogIfHidden() {
+        if UIApplication.shared.applicationState != .active { saveLog() }
+    }
+
     func clearLog() {
         log.clear()
+        isLogUnread = false
         saveLog()
     }
 
@@ -267,10 +301,15 @@ final class BandLink: NSObject {
         firstConnectTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
             guard !Task.isCancelled, let self, self.state == .connecting, self.pairingRequested else { return }
-            self.cut()
-            self.policy.forget()
-            self.state = .failed(.other("No se encontró la pulsera"))
+            self.giveUp(.other("No se encontró la pulsera"))
         }
+    }
+
+    // Nothing else is tried until the person says so
+    private func giveUp(_ problem: Problem) {
+        pairingRequested = false
+        if hasPaired { cut() } else { chooseAgain() }
+        state = .failed(problem)
     }
 
     // Back to the list, with the account ID at hand to correct it
@@ -309,15 +348,17 @@ final class BandLink: NSObject {
     // Leaves the band to Huawei Health. Written down first: from here on nothing connects until takeBack().
     func release() {
         policy.release()
-        retryTask?.cancel()
         note(.info, "Pulsera liberada")
         let wasMeasuring = isMeasuring
         if wasMeasuring { stopHeartRate() }
         state = .released
         saveLog()
+        guard wasMeasuring else { return cut() }
         Task {
             // Leaves time for the live heart rate to be closed
-            if wasMeasuring { try? await Task.sleep(for: .milliseconds(400)) }
+            try? await Task.sleep(for: .milliseconds(200))
+            session.stopHeartRateForGood()
+            try? await Task.sleep(for: .milliseconds(200))
             guard policy.isReleased else { return }
             cut()
         }
@@ -346,8 +387,8 @@ final class BandLink: NSObject {
         peripheralsFound[band] ?? central?.retrievePeripherals(withIdentifiers: [band]).first
     }
 
-    // The only place that connects
-    private func connect(_ trigger: ConnectionPolicy.Trigger) {
+    // The only place that connects. The wait is left to iOS, which goes on with the app suspended.
+    private func connect(_ trigger: ConnectionPolicy.Trigger, after seconds: Int = 0) {
         guard let central else { return }
         guard policy.mayConnect(trigger), let band = policy.band, central.state == .poweredOn else {
             state = idleState
@@ -361,7 +402,7 @@ final class BandLink: NSObject {
         known.delegate = self
         state = .connecting
         // No timeout: iOS connects as soon as the band is in range, with the app closed too
-        central.connect(known)
+        central.connect(known, options: seconds > 0 ? [CBConnectPeripheralOptionStartDelayKey: seconds] : nil)
     }
 
     private var idleState: State {
@@ -376,7 +417,6 @@ final class BandLink: NSObject {
     // Closes this app's connection and clears what belongs to it. Nothing is sent to the band.
     private func cut() {
         firstConnectTask?.cancel()
-        retryTask?.cancel()
         let closing = peripheral
         peripheral = nil
         if let closing, central?.state == .poweredOn {
@@ -415,90 +455,136 @@ final class BandLink: NSObject {
             return
         }
         firstConnectTask?.cancel()
+        let isFirst = !hasPaired
         commands.run("Emparejar", { [self] in
             try await session.pair(band: band.uuidString)
             pairingRequested = false
-            failedPairings = 0
             state = .pairing(.settingUp)
-            let setup = try await session.setUp(bandName: peripheral?.name ?? "", account: account)
+            let offset = TimeZone.current.secondsFromGMT()
+            let setup = try await session.setUp(bandName: peripheral?.name ?? "", account: account, known: capabilities)
+            sentOffset = setup.failed.contains(SetupResult.time) ? nil : offset
             if let info = setup.info { save(info) }
             if let battery = setup.battery { save(battery: battery) }
             if let capabilities = setup.capabilities { save(capabilities) }
             accountRejected = setup.failed.contains(SetupResult.account)
             defaults.set(true, forKey: Key.paired)
             hasPaired = true
+            failedPairings = 0
             state = .ready
             note(.success, setup.failed.isEmpty ? "Lista" : "Lista, sin: " + setup.failed.joined(separator: ", "))
             keepAlive()
-            try await readHistory(includingSleep: true)
+            // At the edge of its range the band comes and goes: not everything again every time
+            if isFirst || syncProblem != nil || isSyncOld {
+                try await readHistory(filesEvery: isFirst || UIApplication.shared.applicationState == .active ? 0 : 7200)
+            }
         }, failed: { [self] in pairingFailed($0, hadKey: hasKey) })
     }
 
     private func pairingFailed(_ error: Error, hadKey: Bool) {
         note(.error, "\(error)")
+        defer { saveLogIfHidden() }
         // The connection is gone or being replaced: didDisconnectPeripheral decides what comes next
         if case HuaweiSessionError.disconnected = error { return }
         if state == .ready { return }
         if case HuaweiAuthError.pairingReplaced = error {
+            pairingRequested = false
             state = .failed(.pairingReplaced)
             return
         }
         failedPairings += 1
-        // The band can still hold the encrypted session of the app's last run and ignore a new handshake on this link;
-        // a fresh link cures that
         if hadKey, failedPairings < 3 {
+            // The band can still hold the encrypted session of the app's last run and ignore a new handshake on this
+            // link; a fresh link cures that
             reconnect()
-        } else {
+        } else if hadKey, hasPaired {
             state = .failed(.other("\(error)"))
+        } else {
+            giveUp(.other("\(error)"))
         }
     }
 
     private func connectionLost(_ error: Error?) {
+        var stage = PairingStage.none
+        if case .pairing(let current) = state { stage = current }
         clearConnection()
         if (error as? CBError)?.code == .peerRemovedPairingInformation {
+            pairingRequested = false
             peripheral = nil
             state = .failed(.removedByBand)
         } else if state == .failed(.pairingReplaced) {
             // Only pairing again helps
             peripheral = nil
+        } else if stage != .none {
+            hungUp(during: stage)
         } else {
             connect(.connectionLost)
         }
+        saveLogIfHidden()
     }
 
-    // A failed connection is rare and passing (CBCentralManager.h): 2, 4, 8, 16 and 30 s
+    // The band left in the middle of the pairing or the setup
+    private func hungUp(during stage: PairingStage) {
+        failedPairings += 1
+        let hasKey = policy.band.map { session.hasPairing(for: $0.uuidString) } ?? false
+        if hasPaired, hasKey {
+            // It happens at the edge of its range. Never given up, but less and less often.
+            connect(.connectionLost, after: failedPairings < 3 ? 0 : min(300, 15 << min(failedPairings - 3, 5)))
+        } else if failedPairings < 3, hasKey || stage == .negotiating {
+            connect(.connectionLost)
+        } else {
+            // Once the band has asked on its screen, someone said no or let it pass: asking again is up to the person
+            giveUp(.other("La pulsera cortó el emparejamiento"))
+        }
+    }
+
+    // A failed connection is rare and passing (CBCentralManager.h): 2, 4, 8, 16, 32 and 64 s
     private func retry() {
-        guard policy.mayConnect(.connectFailed) else { return state = idleState }
-        guard failedConnects < 5 else {
-            state = .failed(.other("No se pudo conectar"))
-            return
-        }
         failedConnects += 1
-        let wait = min(30, 1 << failedConnects)
-        state = .connecting
-        retryTask?.cancel()
-        retryTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(wait))
-            guard !Task.isCancelled, let self, self.state == .connecting else { return }
-            self.connect(.connectFailed)
-        }
+        connect(.connectFailed, after: 1 << min(failedConnects, 6))
     }
 
     // MARK: - While connected
 
     func appBecameActive() {
-        if account == nil, hasPaired, central != nil {
-            loadAccount()
-            if account != nil, !policy.isReleased { reconnect() }
-        }
+        guard central != nil else { return }
+        unlocked()
+        hasRenewedLink = false
         // The person may be back from fixing it in Settings
         if hasPaired, case .failed(let problem) = state, problem != .pairingReplaced {
             failedPairings = 0
             failedConnects = 0
             reconnect()
+        } else if state == .connecting, failedPairings >= 3 || failedConnects > 0 {
+            // Waiting for its next turn: with someone looking, now
+            failedPairings = 0
+            failedConnects = 0
+            reconnect()
         }
         guard state == .ready else { return }
-        if lastSync.map({ Date().timeIntervalSince($0) > 600 }) ?? true { sync() }
+        tellTime()
+        if isSyncOld { sync() }
+    }
+
+    private var isSyncOld: Bool { lastSync.map { abs(Date().timeIntervalSince($0)) > 600 } ?? true }
+
+    // The band keeps the time it was told: a trip or a change of the clocks has to be sent again
+    private func tellTime() {
+        let offset = TimeZone.current.secondsFromGMT()
+        guard state == .ready, offset != sentOffset else { return }
+        Task {
+            do {
+                try await session.sendTime()
+                sentOffset = offset
+            } catch {
+                note(.error, "\(error)")
+            }
+        }
+    }
+
+    // Also posted at midnight and when the time itself is set
+    @objc private func clockChanged() {
+        sentOffset = nil
+        tellTime()
     }
 
     func appWentToBackground() {
@@ -522,7 +608,8 @@ final class BandLink: NSObject {
 
     func sync() {
         guard state == .ready, !isSyncing else { return }
-        commands.run("Sincronizar", { [self] in try await readHistory(includingSleep: true) }, failed: { [self] in note(.error, "\($0)") })
+        // Set here and not when the reading begins, for syncAndWait
+        if commands.run("Sincronizar", { [self] in try await readHistory() }, failed: { [self] in note(.error, "\($0)") }) { isSyncing = true }
     }
 
     // For pull to refresh: comes back when the reading ends
@@ -531,7 +618,7 @@ final class BandLink: NSObject {
         while isSyncing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
     }
 
-    private func readHistory(includingSleep: Bool) async throws {
+    private func readHistory(filesEvery: TimeInterval = 0) async throws {
         isSyncing = true
         syncProblem = nil
         // iOS gives an app woken by the band only a few seconds; this asks for as many as there are
@@ -539,16 +626,26 @@ final class BandLink: NSObject {
         defer {
             isSyncing = false
             syncProgress = nil
+            saveLogIfHidden()
             time.end()
         }
+        tellTime()
         if let level = try? await session.battery() { save(battery: level) }
-        let engine = SyncEngine(session: session, store: store, capabilities: capabilities ?? BandCapabilities())
-        let report = try await engine.run(includingSleep: includingSleep, progress: { [weak self] in self?.syncProgress = $0 },
+        let engine = SyncEngine(session: session, store: store, capabilities: capabilities)
+        let report = try await engine.run(filesEvery: filesEvery, progress: { [weak self] in self?.syncProgress = $0 },
                                           changed: { [weak self] in self?.onHistoryChange() })
         syncProblem = report.isComplete ? nil : report.failed.joined(separator: ", ")
-        lastSync = Date()
-        defaults.set(lastSync, forKey: Key.lastSync)
         note(report.isComplete ? .success : .error, report.isComplete ? "Sincronizada" : "Sincronizada, sin: " + report.failed.joined(separator: ", "))
+        if !report.isEmpty {
+            lastSync = Date()
+            defaults.set(lastSync, forKey: Key.lastSync)
+            hasRenewedLink = false
+        } else if report.isDead, !hasRenewedLink, state == .ready, !policy.isReleased {
+            // Another app may have taken the encrypted session over. Once: two apps doing this would never end.
+            hasRenewedLink = true
+            note(.info, "La pulsera no contesta: conexión nueva")
+            reconnect()
+        }
     }
 
     // MARK: - Live heart rate
@@ -556,6 +653,7 @@ final class BandLink: NSObject {
     func startHeartRate() {
         guard state == .ready, !isMeasuring else { return }
         isMeasuring = true
+        hasRenewedForSensor = false
         heartRate = nil
         heartRateHistory = []
         Task {
@@ -578,10 +676,18 @@ final class BandLink: NSObject {
     }
 
     private func received(_ sample: HeartRateStream.Sample) {
-        guard isMeasuring else { return }
+        // Still measuring for nobody: the closing got lost, or the connection did
+        guard isMeasuring else { return session.stopHeartRate() }
         heartRate = sample.bpm
         heartRateHistory.append(HeartRateStream.Sample(bpm: sample.bpm, time: sample.time ?? Date(), confidence: sample.confidence))
         if heartRateHistory.count > 300 { heartRateHistory.removeFirst(heartRateHistory.count - 300) }
+    }
+
+    // The last resort for a sensor that does not go off
+    private func renewLinkForSensor() {
+        guard !hasRenewedForSensor, state == .ready, !policy.isReleased else { return }
+        hasRenewedForSensor = true
+        reconnect()
     }
 
     // MARK: - Writing
@@ -641,6 +747,8 @@ extension BandLink: @preconcurrency CBCentralManagerDelegate {
             // Connection, pending connections and scan are gone with it
             clearConnection()
             peripheral = nil
+            peripheralsFound = [:]
+            found = []
             state = idleState
             return
         }
@@ -670,13 +778,16 @@ extension BandLink: @preconcurrency CBCentralManagerDelegate {
         }
         failedConnects = 0
         note(.info, "Conectada")
+        firstConnectTask?.cancel()
         peripheral.discoverServices([Self.service])
         channelTask?.cancel()
+        // The first time iOS may be asking the person whether to pair
+        let patience = hasPaired ? 20 : 60
         channelTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(20))
+            try? await Task.sleep(for: .seconds(patience))
             guard !Task.isCancelled, let self, self.state == .connecting else { return }
             self.note(.error, "El canal no se abrió")
-            self.reconnect()
+            if self.hasPaired { self.reconnect() } else { self.giveUp(.other("La pulsera no respondió")) }
         }
     }
 

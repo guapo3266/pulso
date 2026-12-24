@@ -276,16 +276,18 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(samples, [first, second])
     }
 
-    func testOnlyTheNewestRawFilesAreKept() async throws {
+    func testOnlyTheNewestRawFilesOfEachKindAreKept() async throws {
         let folder = scratchFolder()
         let store = HistoryStore(folder: folder)
         let start = date("2026-12-01T00:00:00Z")
-        for i in 0..<45 {
-            try await store.keepRaw([UInt8(i)], name: i % 2 == 0 ? "sequence_data" : "rrisqi_data.bin", at: start.addingTimeInterval(TimeInterval(i) * 3600))
-        }
+        let stress = 0..<(HistoryFiles.rawFilesKept + 5)
+        try await store.keepRaw([1, 2, 3], name: "sequence_data", at: start)
+        for i in stress { try await store.keepRaw([UInt8(i / 256), UInt8(i % 256)], name: "rrisqi_data.bin", at: start.addingTimeInterval(TimeInterval(i) * 60)) }
+        // The same file again, as when nothing happened between two readings
+        try await store.keepRaw([1, 2, 3], name: "sequence_data", at: start.addingTimeInterval(86400))
         let kept = contents(folder)
-        XCTAssertEqual(kept.count, HistoryFiles.rawFilesKept)
-        XCTAssertEqual(Set(kept.values), Set((5..<45).map { Data([UInt8($0)]) }))
+        XCTAssertEqual(Set(kept.values), Set(stress.dropFirst(5).map { Data([UInt8($0 / 256), UInt8($0 % 256)]) } + [Data([1, 2, 3])]))
+        XCTAssertEqual(kept.count, HistoryFiles.rawFilesKept + 1)
         XCTAssertTrue(kept.keys.allSatisfy { $0.hasPrefix("crudos/") && $0.hasSuffix(".bin") })
     }
 }

@@ -26,9 +26,11 @@ enum FileDownload {
         var dictionary: UInt32?
         // How long the band may take to prepare the file
         var patience: Double = 6
+        // The size of one without records
+        var emptySize = 0
 
-        static let sleep = Kind(name: "sequence_data", type: 0x16, dictionary: 700_013, patience: 45)
-        static let stress = Kind(name: "rrisqi_data.bin", type: 0x10, patience: 15)
+        static let sleep = Kind(name: "sequence_data", type: 0x16, dictionary: 700_013, patience: 45, emptySize: 32)
+        static let stress = Kind(name: "rrisqi_data.bin", type: 0x10, patience: 15, emptySize: 48)
     }
 
     struct File: Equatable {

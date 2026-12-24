@@ -502,7 +502,7 @@ extension XCTestCase {
     @MainActor
     func makeBand(_ link: FakeBand.Link = .band10, timeScale: Double = 1) -> FakeBand {
         let defaults = scratchDefaults()
-        return FakeBand(link, identity: BandIdentityStore(defaults: defaults, credentials: CredentialStore(secure: MemorySecrets(), legacy: defaults)),
+        return FakeBand(link, identity: BandIdentityStore(credentials: CredentialStore(secure: MemorySecrets(), legacy: defaults)),
                         timeScale: timeScale)
     }
 

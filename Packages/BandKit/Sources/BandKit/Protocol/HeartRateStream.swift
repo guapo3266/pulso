@@ -57,6 +57,13 @@ extension HuaweiSession {
         send(HeartRateStream.serviceId, HeartRateStream.openCloseCommand, HeartRateStream.request(HeartRateStream.close))
     }
 
+    // Both ways of closing at once, for when there is no time to see whether the first one worked
+    func stopHeartRateForGood() {
+        guard isPaired, heartRateClosing?.usedFallback == false else { return }
+        heartRateClosing?.usedFallback = true
+        send(HeartRateStream.serviceId, HeartRateStream.openCloseCommand, HeartRateStream.request(HeartRateStream.closeFallback))
+    }
+
     func handleHeartRate(_ packet: HuaweiPacket, now: Date = Date()) {
         guard let tlv = packet.tlv, tlv.value(0x7F) == nil else { return }
         guard var closing = heartRateClosing else {
@@ -71,6 +78,9 @@ extension HuaweiSession {
         } else if !closing.gaveUp {
             closing.gaveUp = true
             log(.error, "El pulso en vivo no se cierra")
+            heartRateClosing = closing
+            onHeartRateStuck?()
+            return
         }
         heartRateClosing = closing
     }

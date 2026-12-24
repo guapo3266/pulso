@@ -44,16 +44,20 @@ struct HistoryFiles {
 
     // MARK: - Raw files from the band
 
-    static let rawFilesKept = 40
+    // Of each kind. A sleep file is about 2 KB.
+    static let rawFilesKept = 200
 
     func keepRaw(_ bytes: [UInt8], name: String, at date: Date) throws {
         let raw = folder.appending(path: "crudos")
         try FileManager.default.createDirectory(at: raw, withIntermediateDirectories: true)
         let stamp = String(format: "%011d", Int(date.timeIntervalSince1970))
-        let file = "\(stamp)-\(name.replacingOccurrences(of: ".bin", with: "")).bin"
-        try Data(bytes).write(to: raw.appending(path: file), options: Self.options)
-        let files = try FileManager.default.contentsOfDirectory(atPath: raw.path).sorted()
-        for old in files.dropLast(Self.rawFilesKept) { try? FileManager.default.removeItem(at: raw.appending(path: old)) }
+        let ending = "-\(name.replacingOccurrences(of: ".bin", with: "")).bin"
+        let kept = try FileManager.default.contentsOfDirectory(atPath: raw.path).filter { $0.hasSuffix(ending) }.sorted()
+        let data = Data(bytes)
+        // Readings overlap: often it is the same file again
+        if let last = kept.last, (try? Data(contentsOf: raw.appending(path: last))) == data { return }
+        try data.write(to: raw.appending(path: stamp + ending), options: Self.options)
+        for old in kept.dropLast(Self.rawFilesKept - 1) { try? FileManager.default.removeItem(at: raw.appending(path: old)) }
     }
 
     // MARK: - JSON

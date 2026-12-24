@@ -85,12 +85,17 @@ struct SetupResult {
     var failed: [String] = []
 
     static let account = "Cuenta"
+    static let time = "Hora"
 }
 
 extension HuaweiSession {
+    func sendTime() async throws {
+        try await command(0x01, 0x05, PairingSetup.time(Date(), timeZone: .current), label: SetupResult.time)
+    }
+
     // Runs after every successful HiChain. A step that fails is reported and the others still go out, like in Gadgetbridge;
-    // only losing the connection ends it.
-    func setUp(bandName: String, account: AccountID) async throws -> SetupResult {
+    // only losing the connection ends it. `known` is what the band said last time, for when it does not say it now.
+    func setUp(bandName: String, account: AccountID, known: BandCapabilities? = nil) async throws -> SetupResult {
         onSecret?(account.digits)
         var result = SetupResult()
 
@@ -108,10 +113,13 @@ extension HuaweiSession {
         }
 
         result.info = try await step("Modelo") { try await bandInfo() }
-        try await step("Hora") { try await command(0x01, 0x05, PairingSetup.time(Date(), timeZone: .current), label: "Hora") }
+        try await step(SetupResult.time) { try await sendTime() }
         result.battery = try await step("Batería") { try await battery() }
-        guard let capabilities = try await step("Capacidades", { try await self.capabilities() }) else { return result }
-        result.capabilities = capabilities
+        // Everything after this depends on it, so it gets a second try
+        result.capabilities = try await step("Capacidades") {
+            do { return try await self.capabilities() } catch HuaweiSessionError.timeout { return try await self.capabilities() }
+        }
+        guard let capabilities = result.capabilities ?? known else { return result }
         capabilities.summary.forEach { log(.info, $0) }
 
         if capabilities.supports(0x1A, 0x05), capabilities.supports(0x1A, 0x06) {

@@ -20,14 +20,14 @@ enum HuaweiSessionError: Error, CustomStringConvertible {
 
 // This phone's permanent identity towards the band and the saved pairing keys
 struct BandIdentityStore {
-    var defaults: UserDefaults = .standard
     var credentials: CredentialStore = .shared
 
-    // Same as Gadgetbridge's "androidID": 16 random bytes as upper-case hex
+    // Same as Gadgetbridge's "androidID": 16 random bytes as upper-case hex. Kept with the pairing keys, which outlive
+    // deleting the app and are worth nothing with another identity.
     var deviceId: [UInt8] {
-        if let id = defaults.string(forKey: "deviceId") { return Array(id.utf8) }
+        if let id = credentials.string("deviceId") { return Array(id.utf8) }
         let id = HCrypto.random(16).hexCompact
-        defaults.set(id, forKey: "deviceId")
+        credentials.set(id, for: "deviceId")
         return Array(id.utf8)
     }
 
@@ -122,6 +122,8 @@ final class HuaweiSession {
 
     // Live heart rate (HeartRateStream)
     var onHeartRate: ((HeartRateStream.Sample) -> Void)?
+    // The band goes on measuring whatever it is told
+    var onHeartRateStuck: (() -> Void)?
     var heartRateClosing: HeartRateStream.Closing?
 
     private var sentConnectStatus = false

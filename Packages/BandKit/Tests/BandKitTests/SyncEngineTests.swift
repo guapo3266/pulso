@@ -191,6 +191,47 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertNil(marks.sleep)
     }
 
+    func testSleepWaitsUntilTheBandHasToldItsCapabilities() async throws {
+        let teller = try await bandWithADay()
+        let told = try await teller.session.capabilities()
+        var halfTold = told
+        halfTold.expanded = []
+        for capabilities in [nil, halfTold] as [BandCapabilities?] {
+            let band = try await bandWithADay()
+            let store = HistoryStore(folder: scratchFolder())
+            let report = try await SyncEngine(session: band.session, store: store, capabilities: capabilities).run(now: now)
+            XCTAssertEqual(report.failed, ["Sueño"])
+            XCTAssertEqual(band.messages(0x07, 0x0C).count, 0)
+            let marks = await store.marks()
+            XCTAssertNil(marks.sleep)
+            XCTAssertEqual(marks.activity, now)
+        }
+    }
+
+    func testTheFilesAreLeftOutWhenTheyWereReadALittleAgo() async throws {
+        let band = try await bandWithADay()
+        let store = HistoryStore(folder: scratchFolder())
+        let capabilities = try await band.session.capabilities()
+        let engine = SyncEngine(session: band.session, store: store, capabilities: capabilities)
+        for (minutes, files) in [(0, 2), (30, 0), (121, 2)] {
+            band.forgetMessages()
+            let report = try await engine.run(now: now.addingTimeInterval(TimeInterval(minutes) * 60), filesEvery: 7200)
+            XCTAssertTrue(report.isComplete)
+            XCTAssertEqual(band.messages(0x2C, 0x01).count, files, "\(minutes) min")
+        }
+    }
+
+    func testABandThatNoLongerListensIsToldFromOneThatRefuses() async throws {
+        let commands = [[0x07, 0x03], [0x07, 0x0A], [0x2C, 0x01]] as [[UInt8]]
+        for isSilent in [true, false] {
+            let band = try await bandWithADay(timeScale: 0.02)
+            if isSilent { band.silent = Set(commands) } else { band.refused = Dictionary(uniqueKeysWithValues: commands.map { ($0, 0x186A4) }) }
+            let report = try await sync(band, HistoryStore(folder: scratchFolder()))
+            XCTAssertTrue(report.isEmpty)
+            XCTAssertEqual(report.isDead, isSilent)
+        }
+    }
+
     func testNothingNewErasesNothing() async throws {
         let band = try await bandWithADay()
         let folder = scratchFolder()
@@ -212,7 +253,10 @@ final class SyncEngineTests: XCTestCase {
         band.files = [.sleep(strange)]
         let folder = scratchFolder()
         let store = HistoryStore(folder: folder)
-        _ = try await sync(band, store)
+        let report = try await sync(band, store)
+        XCTAssertEqual(report.failed, ["Sueño"])
+        let marks = await store.marks()
+        XCTAssertNil(marks.sleep)
         XCTAssertEqual(contents(folder).filter { $0.key.hasPrefix("crudos/") }.map(\.value), [Data(strange)])
         XCTAssertEqual(band.messages(0x2C, 0x06).count, 1)
         let sleep = await store.sleep(in: ever)

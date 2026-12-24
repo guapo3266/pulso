@@ -92,6 +92,29 @@ final class HeartRateTests: XCTestCase {
         XCTAssertEqual(beats, [66])
     }
 
+    func testBothClosingsGoOutWhenThereIsNoTimeToWait() async throws {
+        let band = try await makePairedBand()
+        band.session.stopHeartRateForGood()
+        try await band.session.startHeartRate()
+        band.session.stopHeartRate()
+        band.session.stopHeartRateForGood()
+        band.session.stopHeartRateForGood()
+        await band.settle()
+        XCTAssertEqual(types(band), [[1], [2], [4]])
+    }
+
+    func testABandThatNeverClosesIsReportedOnce() async throws {
+        let band = try await makePairedBand()
+        var stuck = 0
+        band.session.onHeartRateStuck = { stuck += 1 }
+        let packet = HuaweiPacket(serviceId: 0x19, commandId: 0x03, body: reading([[70]]))
+        let closed = Date()
+        band.session.stopHeartRate(now: closed)
+        for second in 0...60 { band.session.handleHeartRate(packet, now: closed.addingTimeInterval(TimeInterval(second))) }
+        XCTAssertEqual(stuck, 1)
+        XCTAssertEqual(types(band), [[2], [4]])
+    }
+
     func testNothingIsClosedWithoutAConnection() {
         let band = makeBand()
         band.session.stopHeartRate()
