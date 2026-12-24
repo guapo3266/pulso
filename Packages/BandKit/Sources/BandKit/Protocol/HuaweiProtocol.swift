@@ -131,8 +131,9 @@ struct HuaweiTLV {
         items.first { $0.tag == tag }?.value
     }
 
+    // Below 2^56: anything larger is garbage, and would turn negative or overflow in the first sum
     func int(_ tag: UInt8) -> Int? {
-        guard let v = value(tag), !v.isEmpty, v.count <= 8 else { return nil }
+        guard let v = value(tag), !v.isEmpty, v.count < 8 || (v.count == 8 && v[0] == 0) else { return nil }
         return v.reduce(0) { $0 << 8 | Int($1) }
     }
 
@@ -286,6 +287,13 @@ final class HuaweiPacketParser {
 
             var payload = Array(frame[(3 + headerExtra)..<(3 + expected)])
             if isSliced {
+                if sliceFlag == 1 {
+                    slices.removeAll()
+                } else if slices.isEmpty {
+                    // Its beginning was lost: the rest would pass for another message
+                    results.append(.failure(.badLength(payload.count)))
+                    continue
+                }
                 slices += payload
                 guard sliceFlag == 3 else { continue }
                 payload = slices

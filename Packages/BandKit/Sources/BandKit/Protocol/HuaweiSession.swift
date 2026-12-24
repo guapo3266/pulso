@@ -45,6 +45,9 @@ struct BandIdentityStore {
 final class Mailbox<Element> {
     private var items: [Element] = []
     private var waiting: (id: UUID, matches: (Element) -> Bool, continuation: CheckedContinuation<Element?, Error>)?
+    private let timeScale: Double
+
+    init(timeScale: Double = 1) { self.timeScale = timeScale }
 
     func push(_ element: Element) {
         if let waiting, waiting.matches(element) {
@@ -62,8 +65,8 @@ final class Mailbox<Element> {
         return try await withCheckedThrowingContinuation { continuation in
             let id = UUID()
             waiting = (id, matches, continuation)
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(timeout))
+            Task { [weak self, timeScale] in
+                try? await Task.sleep(for: .seconds(timeout * timeScale))
                 guard let self, let waiting = self.waiting, waiting.id == id else { return }
                 self.waiting = nil
                 waiting.continuation.resume(returning: nil)
@@ -112,8 +115,8 @@ final class HuaweiSession {
     // Files the band offers by itself (0x2C/0x07) while nobody is waiting for one, e.g. a night that just ended
     var onFileOffered: ((FileDownload.Offer) -> Void)?
 
-    let fileOffers = Mailbox<FileDownload.Offer>()
-    let fileBlocks = Mailbox<FileDownload.Block>()
+    let fileOffers: Mailbox<FileDownload.Offer>
+    let fileBlocks: Mailbox<FileDownload.Block>
     // The file being downloaded. Blocks and offers of anything else are not kept.
     var activeFile: (name: String, id: UInt8?)?
 
@@ -127,9 +130,14 @@ final class HuaweiSession {
     private let writeFrame: ([UInt8]) -> Void
     private let maxWriteLength: () -> Int
     private let logSink: (LogKind, String) -> Void
+    // Multiplies every wait for the band. Only the unit tests change it.
+    private let timeScale: Double
 
     init(identity: BandIdentityStore = BandIdentityStore(), writeFrame: @escaping ([UInt8]) -> Void,
-         maxWriteLength: @escaping () -> Int, log: @escaping (LogKind, String) -> Void) {
+         maxWriteLength: @escaping () -> Int, log: @escaping (LogKind, String) -> Void, timeScale: Double = 1) {
+        self.timeScale = timeScale
+        fileOffers = Mailbox(timeScale: timeScale)
+        fileBlocks = Mailbox(timeScale: timeScale)
         self.identity = identity
         self.writeFrame = writeFrame
         self.maxWriteLength = maxWriteLength
@@ -266,8 +274,8 @@ final class HuaweiSession {
             let id = UUID()
             waiters.append(Waiter(id: id, serviceId: serviceId, commandId: commandId, matches: matching, continuation: continuation))
             transmit(frames)
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(timeout))
+            Task { [weak self, timeScale] in
+                try? await Task.sleep(for: .seconds(timeout * timeScale))
                 guard let self, let i = self.waiters.firstIndex(where: { $0.id == id }) else { return }
                 self.waiters.remove(at: i).continuation.resume(throwing: HuaweiSessionError.timeout(label))
             }

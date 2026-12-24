@@ -26,7 +26,8 @@ struct SyncEngine {
             do {
                 try await work()
                 changed()
-            } catch HuaweiSessionError.disconnected {
+            } catch HuaweiSessionError.disconnected, HuaweiSessionError.notPaired {
+                // Not paired any more: the connection went while something was being stored
                 throw HuaweiSessionError.disconnected
             } catch {
                 session.log(.error, "\(name): \(error)")
@@ -60,7 +61,7 @@ struct SyncEngine {
                 let start = since(marks.sleep, now: now, overlap: 36 * 3600)
                 if capabilities.has(BandCapabilities.Bit.sequenceSleep) {
                     try await file(.sleep, since: start, now: now) { bytes in
-                        let nights = SleepSequence.parse(bytes)
+                        let nights = SleepSequence.parse(bytes, countsFromBed: capabilities.has(BandCapabilities.Bit.bedTime))
                         try await store.add(nights)
                         return nights.count
                     }
