@@ -45,6 +45,28 @@ enum DemoData {
         }
         let files = HistoryFiles(folder: folder)
         for (key, day) in days { try? files.write(day, key) }
+        for workout in workouts(now: now) { try? files.write(workout) }
+    }
+
+    // A run, a walk and so on, newest first
+    static func workouts(now: Date = Date()) -> [Workout] {
+        var random = Repeatable()
+        let hour = Int(now.timeIntervalSince1970) / 3600 * 3600
+        return [(3, 1, 32), (51, 2, 47), (98, 140, 41), (171, 1, 28), (430, 3, 63), (790, 21, 12)].map { hoursAgo, kind, minutes in
+            let start = hour - hoursAgo * 3600 + 420, seconds = minutes * 60
+            var workout = Workout(start: start, end: start + seconds + 40, kind: kind, seconds: seconds, calories: minutes * 9)
+            let speed = [1: 27, 2: 14, 3: 55][kind] ?? 0
+            if speed > 0 { workout.distance = seconds * speed / 10 }
+            if kind != 3, kind != 140 { workout.steps = minutes * (kind == 2 ? 112 : 158) }
+            if kind == 1 { workout.kilometres = (0..<(workout.distance ?? 0) / 1000).map { _ in Int.random(in: 345...395, using: &random) } }
+            workout.points = stride(from: 0, to: seconds, by: 5).map { time in
+                let warm = 1 - exp(-Double(time) / 260)
+                let rate = 84 + (kind == 2 ? 28 : 68) * warm + 7 * sin(Double(time) / 170) + Double.random(in: -2...2, using: &random)
+                return Workout.Point(time: start + time, heartRate: Int(rate), speed: speed > 0 ? speed : nil)
+            }
+            workout.measureHeartRate()
+            return workout
+        }
     }
 
     private static func night(wakingUpOn day: Int, _ random: inout Repeatable) -> SleepSession {

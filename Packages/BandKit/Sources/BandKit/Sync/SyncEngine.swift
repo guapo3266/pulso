@@ -93,6 +93,14 @@ struct SyncEngine {
                 try await store.set(marks)
             }
         }
+        if let capabilities, capabilities.supports(Workouts.serviceId, Workouts.Command.list) {
+            try await part("Entrenamientos") {
+                try await session.workouts(from: since(marks.workouts, now: now, overlap: 86400), to: now, isKnown: { await store.has($0) },
+                                           each: { try await store.add([$0]) })
+                marks.workouts = now
+                try await store.set(marks)
+            }
+        }
         return report
     }
 

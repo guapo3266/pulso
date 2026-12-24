@@ -8,7 +8,7 @@ struct BandRows: View {
     private var isReady: Bool { link.state == .ready }
 
     var body: some View {
-        if let can = link.capabilities, can.hasAlarms || can.hasWeather || can.canBeFound || !can.settings.isEmpty {
+        if let can = link.capabilities, can.hasFaces || can.hasAlarms || can.hasWeather || can.canBeFound || !can.settings.isEmpty {
             VStack(spacing: 0) {
                 Group(subviews: rows(can)) { rows in
                     ForEach(rows) { row in
@@ -23,6 +23,10 @@ struct BandRows: View {
     }
 
     @ViewBuilder private func rows(_ can: BandCapabilities) -> some View {
+        if can.hasFaces {
+            NavigationLink { FacesView() } label: { BandRow("Carátulas", icon: "applewatch.case.inset.filled", color: .sleep, isLink: true) {} }
+                .needsBand(isReady)
+        }
         if can.hasAlarms {
             NavigationLink { AlarmsView() } label: {
                 BandRow("Alarmas", icon: "alarm.fill", color: .orange, isLink: true) {

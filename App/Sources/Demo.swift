@@ -51,7 +51,42 @@ struct Demo {
                                 alarms: name == "alarmas-vacia" ? [] : Self.alarms, forecast: Self.forecast, isFinding: name == "pulsera-sonando")
         }
         if name != "vacio" { DemoData.fill(folder) }
+        if name.hasPrefix("caratula") { showFaces() }
     }
+
+    private func showFaces() {
+        let drawn = PhotoFace.Layout.allCases.enumerated().map { i, layout in
+            (BandFace(id: "20000000\(i)", version: "1.0.0", type: i == 0 ? 5 : 4),
+             UIImage(cgImage: PhotoFace(photo: Self.photo, area: CGRect(x: 100 + i * 120, y: 0, width: 474, height: 900), layout: layout).preview(scale: 2)))
+        }
+        model.controls.faces.demo(drawn.map(\.0) + [BandFace(id: "1001", version: "1.0.0", type: 2, name: "Clásica"), BandFace(id: "1002", version: "1.0.0", type: 2)],
+                                  covers: Dictionary(uniqueKeysWithValues: drawn.map { ($0.0.id, $0.1) }))
+        if name == "caratula-instalando" { model.controls.faces.demoProgress(0.62) }
+    }
+
+    // Dunes at dusk
+    private static let photo: CGImage = {
+        let size = CGSize(width: 1000, height: 900)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let sky = [UIColor(red: 0.16, green: 0.20, blue: 0.45, alpha: 1), UIColor(red: 0.93, green: 0.50, blue: 0.42, alpha: 1), UIColor(red: 1, green: 0.80, blue: 0.55, alpha: 1)]
+            let gradient = CGGradient(colorsSpace: nil, colors: sky.map(\.cgColor) as CFArray, locations: [0, 0.55, 0.75])!
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 900), options: .drawsAfterEndLocation)
+            UIColor(red: 1, green: 0.93, blue: 0.80, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 420, y: 480, width: 130, height: 130))
+            for (i, shade) in [0.42, 0.30, 0.18].enumerated() {
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: 0, y: 900))
+                for x in stride(from: 0.0, through: 1000, by: 10) {
+                    path.addLine(to: CGPoint(x: x, y: 600 + Double(i) * 90 + 45 * sin(x / (130 + Double(i) * 40) + Double(i) * 2)))
+                }
+                path.addLine(to: CGPoint(x: 1000, y: 900))
+                UIColor(red: shade * 1.5, green: shade * 0.7, blue: shade * 1.1, alpha: 1).setFill()
+                path.fill()
+            }
+        }.cgImage!
+    }()
 
     private static let alarms = [
         BandAlarm(id: 1, hour: 6, minute: 45, days: 0x1F, name: "Escuela"),
@@ -72,6 +107,11 @@ struct Demo {
         case "ajustes", "ajustes-nuevos": NavigationStack { BandSettingsView() }
         case "alarmas", "alarmas-vacia": NavigationStack { AlarmsView() }
         case "alarma": AlarmEditor(alarm: Self.alarms[0])
+        case "caratulas": NavigationStack { FacesView() }
+        case "caratula-foto": FaceSheet(draft: .init(content: .photo(Self.photo)))
+        case "caratula-instalando": FaceSheet(draft: .init(content: .photo(Self.photo)))
+        case "entrenamientos": NavigationStack { WorkoutsView() }
+        case "entrenamiento": NavigationStack { WorkoutView(workout: DemoData.workouts()[0]) }
         case "registro": NavigationStack { TechnicalLogView() }
         case "pasos": NavigationStack { MetricDetailView(metric: .steps) }
         case "pasos-mes": NavigationStack { MetricDetailView(metric: .steps, range: .month) }

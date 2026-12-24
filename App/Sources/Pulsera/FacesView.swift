@@ -1,0 +1,114 @@
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct FacesView: View {
+    @Environment(BandLink.self) private var link
+    @Environment(BandControls.self) private var controls
+    @State private var photo: PhotosPickerItem?
+    @State private var isPickingPhoto = false
+    @State private var isPickingFile = false
+    @State private var isLoading = true
+    @State private var deleted: BandFace?
+
+    private var faces: BandFaces { controls.faces }
+    private var isReady: Bool { link.state == .ready }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 140), spacing: 16)], spacing: 20) {
+                ForEach(faces.faces ?? []) { tile($0) }
+            }
+            .padding(20)
+            .disabled(!isReady)
+        }
+        .overlay {
+            if faces.faces == nil {
+                if isLoading { ProgressView() } else { Button("Reintentar") { Task { await load() } }.mainAction().disabled(!isReady) }
+            }
+        }
+        .background(Color.backdrop)
+        .animation(.smooth, value: faces.faces)
+        .navigationTitle("Carátulas")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Menu("Añadir", systemImage: "plus") {
+                Button("Foto", systemImage: "photo") { isPickingPhoto = true }
+                Button("Archivo .hwt", systemImage: "folder") { isPickingFile = true }
+            }
+            .disabled(!isReady)
+        }
+        .photosPicker(isPresented: $isPickingPhoto, selection: $photo, matching: .images)
+        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [UTType(importedAs: "com.huawei.hwt")]) { result in
+            if case .success(let url) = result { faces.open(url) }
+        }
+        .onChange(of: photo) {
+            guard let picked = photo else { return }
+            photo = nil
+            Task {
+                if let data = try? await picked.loadTransferable(type: Data.self) { faces.open(photo: data) } else { faces.problem = "No se pudo abrir la foto" }
+            }
+        }
+        .confirmationDialog("Se borrará de la pulsera.", isPresented: Binding { deleted != nil } set: { if !$0 { deleted = nil } }, titleVisibility: .visible, presenting: deleted) { face in
+            Button("Eliminar carátula", role: .destructive) { faces.delete(face) }
+        }
+        .task(id: isReady) { await load() }
+    }
+
+    private func load() async {
+        isLoading = true
+        if isReady { await faces.load() }
+        isLoading = false
+    }
+
+    private func tile(_ face: BandFace) -> some View {
+        Button { faces.use(face) } label: {
+            FaceFrame(isChosen: face.isCurrent) {
+                if let cover = faces.cover(face) {
+                    Image(uiImage: cover).resizable().scaledToFill()
+                } else {
+                    Text(face.name.isEmpty ? "10\n08" : face.name)
+                        .font(.system(face.name.isEmpty ? .largeTitle : .callout, design: .rounded, weight: .medium))
+                        .foregroundStyle(.white.opacity(face.name.isEmpty ? 0.35 : 0.85))
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.6)
+                        .padding(8)
+                }
+            }
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityLabel(face.name.isEmpty ? "Carátula" : face.name)
+        .accessibilityAddTraits(face.isCurrent ? .isSelected : [])
+        .contextMenu {
+            // The one in use and the band's own cannot be deleted
+            if !face.isCurrent, !face.isBuiltIn {
+                Button("Eliminar", systemImage: "trash", role: .destructive) { deleted = face }
+            }
+        }
+    }
+}
+
+// The band's screen, with its proportions and its corners
+struct FaceFrame<Content: View>: View {
+    var isChosen = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            let shape = RoundedRectangle(cornerRadius: proxy.size.width * 34 / 194, style: .continuous)
+            content
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .background(.black)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 1) }
+                .contentShape(shape)
+                .padding(isChosen ? 5 : 0)
+                .overlay {
+                    if isChosen {
+                        RoundedRectangle(cornerRadius: proxy.size.width * 38 / 194, style: .continuous).strokeBorder(Color.action, lineWidth: 3)
+                    }
+                }
+        }
+        .aspectRatio(CGFloat(PhotoFace.width) / CGFloat(PhotoFace.height), contentMode: .fit)
+    }
+}

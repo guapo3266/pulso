@@ -39,6 +39,7 @@ struct TodayView: View {
         VStack(spacing: 12) {
             if let night = overview.night { SleepCard(night: night, day: overview.day(night.interval.end, today)) }
             ForEach(overview.wide) { card($0) }
+            if let workout = overview.workout { WorkoutCard(workout: workout, day: overview.day(workout.date, today)) }
             if typeSize.isAccessibilitySize {
                 ForEach(overview.pairs.flatMap { $0 }) { card($0) }
             } else {
@@ -62,8 +63,11 @@ struct TodayView: View {
 private struct Overview: Equatable {
     var night: SleepSession?
     var metrics: [MetricHistory] = []
+    // Whenever it was: the way to the others
+    var workout: Workout?
 
-    var isEmpty: Bool { night == nil && metrics.isEmpty }
+    var isEmpty: Bool { night == nil && metrics.isEmpty && workout == nil }
+    private var hasDays: Bool { night != nil || !metrics.isEmpty }
 
     // The heart's line needs the room; the others go in pairs
     var wide: [MetricHistory] { metrics.filter { $0.metric == .heartRate } }
@@ -76,10 +80,11 @@ private struct Overview: Equatable {
     func day(_ date: Date, _ today: Date) -> Date? { date < today ? date : nil }
 
     static func load(today: Date, from store: HistoryStore) async -> Overview {
-        let recent = await week(endingOn: today, from: store)
+        var overview = await week(endingOn: today, from: store)
         // After a while without the band, the last there was
-        guard recent.isEmpty, let last = await store.lastDay(), last < today else { return recent }
-        return await week(endingOn: last, from: store)
+        if !overview.hasDays, let last = await store.lastDay(), last < today { overview = await week(endingOn: last, from: store) }
+        overview.workout = await store.workouts().first
+        return overview
     }
 
     private static func week(endingOn today: Date, from store: HistoryStore) async -> Overview {

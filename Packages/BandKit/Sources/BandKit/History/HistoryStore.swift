@@ -4,6 +4,7 @@ import Foundation
 actor HistoryStore {
     private let files: HistoryFiles
     private var cache: [Int: HistoryFiles.Day] = [:]
+    private var workoutCache: [Int: Workout]?
 
     init(folder: URL) { files = HistoryFiles(folder: folder) }
 
@@ -34,18 +35,35 @@ actor HistoryStore {
     // only bring a part of: a reading may begin in the middle of one
     func add(_ sessions: [SleepSession]) throws {
         for session in sessions where session.end > session.start {
-            let nearby = (HistoryFiles.key(session.start) - 1)...(HistoryFiles.key(session.end) + 2)
-            let overlapping = try nearby.flatMap { try day($0).sleep }.filter { $0.start < session.end && session.start < $0.end }
+            let overlapping = try overlapping(session)
             guard session.source == .sequence || !overlapping.contains(where: {
                 $0.source == .sequence || ($0.start <= session.start && session.end <= $0.end)
             }) else { continue }
             let home = HistoryFiles.key(session.end)
-            for key in nearby {
+            for key in Self.nearby(session) {
                 try update(key) { day in
                     day.sleep.removeAll { overlapping.contains($0) }
                     if key == home { day.sleep = (day.sleep + [session]).sorted { $0.start < $1.start } }
                 }
             }
+        }
+    }
+
+    // The files where sleep that overlaps this one may be
+    private static func nearby(_ session: SleepSession) -> ClosedRange<Int> {
+        (HistoryFiles.key(session.start) - 1)...(HistoryFiles.key(session.end) + 2)
+    }
+
+    private func overlapping(_ session: SleepSession) throws -> [SleepSession] {
+        try Self.nearby(session).flatMap { try day($0).sleep }.filter { $0.start < session.end && session.start < $0.end }
+    }
+
+    func add(_ workouts: [Workout]) throws {
+        var all = try allWorkouts()
+        for workout in workouts where all[workout.start].map(workout.isBetter) ?? true {
+            try files.write(workout)
+            all[workout.start] = workout
+            workoutCache = all
         }
     }
 
@@ -74,6 +92,49 @@ actor HistoryStore {
         return true
     }
 
+    // MARK: - Backups
+
+    func backup() throws -> Backup {
+        var backup = Backup(workouts: try allWorkouts().values.sorted { $0.start < $1.start }, totals: try files.totals())
+        for key in try files.dayKeys() {
+            // Not through the cache: this is all there is
+            let day = try cache[key] ?? files.day(key)
+            backup.samples += day.samples
+            backup.stress += day.stress
+            backup.sleep += day.sleep
+        }
+        return backup
+    }
+
+    // What the backup has and the history does not. What is in both stays as it is here, so nothing is ever there twice.
+    func restore(_ backup: Backup) throws {
+        let backup = backup.sensible
+        for (key, old) in Dictionary(grouping: backup.samples, by: { HistoryFiles.key($0.minute * 60) }) {
+            try update(key) { day in
+                var minutes = Dictionary(old.map { ($0.minute, $0) }) { $1 }
+                for sample in day.samples { minutes[sample.minute, default: sample].merge(sample) }
+                day.samples = minutes.values.sorted { $0.minute < $1.minute }
+            }
+        }
+        for (key, old) in Dictionary(grouping: backup.stress, by: { HistoryFiles.key($0.end) }) {
+            try update(key) { day in
+                let known = Set(day.stress.map(\.start))
+                var new = Dictionary(old.map { ($0.start, $0) }) { $1 }
+                new = new.filter { !known.contains($0.key) }
+                day.stress = (day.stress + new.values).sorted { ($0.end, $0.start) < ($1.end, $1.start) }
+            }
+        }
+        for session in backup.sleep {
+            let there = try overlapping(session)
+            // A full night is better than the old records of it
+            if there.allSatisfy({ session.source == .sequence && $0.source == .records }) { try add([session]) }
+        }
+        try add(backup.workouts)
+        let totals = try files.totals()
+        let all = totals.merging(backup.totals) { $0.steps >= $1.steps ? $0 : $1 }
+        if all != totals { try files.write(totals: all) }
+    }
+
     // MARK: - Reading
 
     func samples(in interval: DateInterval) -> [MinuteSample] {
@@ -90,6 +151,18 @@ actor HistoryStore {
     func sleep(in interval: DateInterval) -> [SleepSession] {
         let range = Self.seconds(interval)
         return Self.keys(range).flatMap { readable($0).sleep }.filter { range.contains($0.end) }
+    }
+
+    // Newest first
+    func workouts() -> [Workout] { ((try? allWorkouts()) ?? [:]).values.sorted { $0.start > $1.start } }
+
+    func has(_ workout: Workout) -> Bool { (try? allWorkouts())?[workout.start]?.end == workout.end }
+
+    private func allWorkouts() throws -> [Int: Workout] {
+        if let workoutCache { return workoutCache }
+        let all = try files.workouts()
+        workoutCache = all
+        return all
     }
 
     // One summary per local day that has anything, oldest first

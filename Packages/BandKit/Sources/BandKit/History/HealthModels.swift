@@ -131,6 +131,7 @@ struct SyncMarks: Codable, Equatable {
     var activity: Date?
     var sleep: Date?
     var stress: Date?
+    var workouts: Date?
     // How the kept sleep files were last read (SleepSequence.reading)
     var sleepReading: Int?
 }

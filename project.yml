@@ -28,6 +28,19 @@ targets:
         NSLocationDefaultAccuracyReduced: true
         # audio: the sound of a phone that the band is looking for
         UIBackgroundModes: [bluetooth-central, audio]
+        # Watch faces, from Files or the share sheet
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Carátula
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.huawei.hwt]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.huawei.hwt
+            UTTypeDescription: Carátula de Huawei
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [hwt]
+        LSSupportsOpeningDocumentsInPlace: false
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

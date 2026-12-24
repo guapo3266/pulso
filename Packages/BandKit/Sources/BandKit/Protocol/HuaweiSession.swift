@@ -123,6 +123,12 @@ final class HuaweiSession {
     // The file being downloaded. Blocks and offers of anything else are not kept.
     var activeFile: (name: String, id: UInt8?)?
 
+    // The file being sent (FileUpload), and what the band says about it
+    var transfer: FileUpload.Transfer?
+    let uploadEvents: Mailbox<UploadEvent>
+    // The last watch face it said to have stored
+    var lastStoredFace: WatchFaces.Stored?
+
     // Live heart rate (HeartRateStream)
     var onHeartRate: ((HeartRateStream.Sample) -> Void)?
     // The band goes on measuring whatever it is told
@@ -137,13 +143,14 @@ final class HuaweiSession {
     private let maxWriteLength: () -> Int
     private let logSink: (LogKind, String) -> Void
     // Multiplies every wait for the band. Only the unit tests change it.
-    private let timeScale: Double
+    let timeScale: Double
 
     init(identity: BandIdentityStore = BandIdentityStore(), writeFrame: @escaping ([UInt8]) -> Void,
          maxWriteLength: @escaping () -> Int, log: @escaping (LogKind, String) -> Void, timeScale: Double = 1) {
         self.timeScale = timeScale
         fileOffers = Mailbox(timeScale: timeScale)
         fileBlocks = Mailbox(timeScale: timeScale)
+        uploadEvents = Mailbox(timeScale: timeScale)
         self.identity = identity
         self.writeFrame = writeFrame
         self.maxWriteLength = maxWriteLength
@@ -163,6 +170,7 @@ final class HuaweiSession {
         lastActivity = .distantPast
         fileOffers.fail(HuaweiSessionError.disconnected)
         fileBlocks.fail(HuaweiSessionError.disconnected)
+        uploadEvents.fail(HuaweiSessionError.disconnected)
         let pending = waiters
         waiters.removeAll()
         pending.forEach { $0.continuation.resume(throwing: HuaweiSessionError.disconnected) }
@@ -229,6 +237,12 @@ final class HuaweiSession {
             } else {
                 onFileOffered?(offer)
             }
+        case (FileUpload.serviceId, _):
+            if let tlv = packet.tlv { handleUpload(packet.commandId, tlv) }
+        case (WatchFaces.serviceId, WatchFaces.Command.stored):
+            guard let stored = packet.tlv.flatMap(WatchFaces.Stored.init) else { return }
+            lastStoredFace = stored
+            send(WatchFaces.serviceId, WatchFaces.Command.stored, stored.reply)
         case (HeartRateStream.serviceId, HeartRateStream.dataCommand):
             handleHeartRate(packet)
         case (0x01, PhoneInfo.commandId):
@@ -262,6 +276,7 @@ final class HuaweiSession {
         if packet.serviceId == FileDownload.serviceId, packet.commandId == FileDownload.Command.block { return }
         if packet.serviceId == HeartRateStream.serviceId, packet.commandId == HeartRateStream.dataCommand { return }
         if packet.serviceId == HealthData.serviceId, packet.commandId == HealthData.samplesCommand { return }
+        if packet.serviceId == FileUpload.serviceId, packet.commandId == FileUpload.Command.wanted { return }
         var line = "← " + name(packet.serviceId, packet.commandId) + (encrypted ? " " : " (sin cifrar) ")
         line += packet.tlv?.description ?? "\(packet.body.count) B"
         if let code = packet.resultCode { line += String(format: " → 0x%X", code) }
@@ -273,9 +288,18 @@ final class HuaweiSession {
     // Fire and forget (acknowledgements and commands the band does not answer)
     func send(_ serviceId: UInt8, _ commandId: UInt8, _ tlv: HuaweiTLV, encrypted: Bool = true) {
         do {
-            let frames = try frames(serviceId, commandId, tlv, encrypted: encrypted)
+            let frames = try frames(serviceId, commandId, tlv.serialize(), encrypted: encrypted)
             log(.sent, "→ " + name(serviceId, commandId) + " " + tlv.description)
             transmit(frames)
+        } catch {
+            log(.error, name(serviceId, commandId) + ": \(error)")
+        }
+    }
+
+    // A body that is not TLV, one of many: not worth a line in the log
+    func send(_ serviceId: UInt8, _ commandId: UInt8, _ body: [UInt8], encrypted: Bool) {
+        do {
+            transmit(try frames(serviceId, commandId, body, encrypted: encrypted))
         } catch {
             log(.error, name(serviceId, commandId) + ": \(error)")
         }
@@ -287,7 +311,7 @@ final class HuaweiSession {
                  matching: @escaping (HuaweiPacket) -> Bool = { _ in true }) async throws -> HuaweiPacket {
         // What is left of a command whose connection went must not speak on the next one
         guard !Task.isCancelled else { throw HuaweiSessionError.disconnected }
-        let frames = try frames(serviceId, commandId, tlv, encrypted: encrypted)
+        let frames = try frames(serviceId, commandId, tlv.serialize(), encrypted: encrypted)
         if !quiet {
             log(.sent, "→ " + name(serviceId, commandId) + " \(label): " + tlv.description + (frames.count > 1 ? " en \(frames.count) partes" : ""))
         }
@@ -320,10 +344,9 @@ final class HuaweiSession {
 
     // The only way out. Always in slices of what the band negotiated (244 bytes on a Band 10): iOS reports a larger
     // limit for writes with response, and a longer frame fails with "The attribute is not long".
-    private func frames(_ serviceId: UInt8, _ commandId: UInt8, _ tlv: HuaweiTLV, encrypted: Bool) throws -> [[UInt8]] {
+    private func frames(_ serviceId: UInt8, _ commandId: UInt8, _ body: [UInt8], encrypted: Bool) throws -> [[UInt8]] {
         guard !Self.forbidden.contains([serviceId, commandId]) else { throw HuaweiSessionError.forbidden }
-        let body = encrypted ? try encrypt(tlv.serialize()) : tlv.serialize()
-        return HuaweiPacket.serializeSliced(serviceId: serviceId, commandId: commandId, body: body, sliceSize: sliceSize)
+        return HuaweiPacket.serializeSliced(serviceId: serviceId, commandId: commandId, body: encrypted ? try encrypt(body) : body, sliceSize: sliceSize)
     }
 
     private var sliceSize: Int { max(32, min(link?.sliceSize ?? 0xF4, maxWriteLength())) }

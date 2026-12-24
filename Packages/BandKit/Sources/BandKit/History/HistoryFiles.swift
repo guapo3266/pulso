@@ -2,7 +2,8 @@ import Foundation
 
 // How the history lies on disk: one JSON file per UTC day (dias/2026-12-23.json) with its minutes, stress readings and
 // the sleep that ended that day. UTC, so a trip to another time zone never moves a record from one file to another;
-// what a "day" is for the person is decided when reading.
+// what a "day" is for the person is decided when reading. Workouts have a file each (entrenamientos/01766600000.json),
+// named after when they began.
 struct HistoryFiles {
     struct Day: Codable, Equatable {
         var samples: [MinuteSample] = []        // sorted, one per minute
@@ -23,13 +24,40 @@ struct HistoryFiles {
     }
 
     // 2026-12-23 for the number of days since 1970
-    private static func name(_ key: Int) -> String {
+    static func name(_ key: Int) -> String {
         Date(timeIntervalSince1970: TimeInterval(key) * 86400).formatted(.iso8601.year().month().day())
     }
 
     func day(_ key: Int) throws -> Day { try read(Day.self, url(key)) ?? Day() }
 
     func write(_ day: Day, _ key: Int) throws { try write(day, to: url(key)) }
+
+    // The days there are, oldest first
+    func dayKeys() throws -> [Int] {
+        let folder = folder.appending(path: "dias")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.count == 15 }
+            .compactMap { Self.key(named: String($0.prefix(10))) }.sorted()
+    }
+
+    static func key(named name: String) -> Int? {
+        (try? Date(name, strategy: .iso8601.year().month().day())).map { key(Int($0.timeIntervalSince1970)) }
+    }
+
+    // MARK: - Workouts
+
+    private var workoutFolder: URL { folder.appending(path: "entrenamientos") }
+
+    func workouts() throws -> [Int: Workout] {
+        guard FileManager.default.fileExists(atPath: workoutFolder.path) else { return [:] }
+        return try FileManager.default.contentsOfDirectory(atPath: workoutFolder.path).filter { $0.count == 16 && $0.hasSuffix(".json") }
+            .compactMap { try read(Workout.self, workoutFolder.appending(path: $0)) }
+            .reduce(into: [:]) { $0[$1.start] = $1 }
+    }
+
+    func write(_ workout: Workout) throws {
+        try write(workout, to: workoutFolder.appending(path: String(format: "%011d.json", workout.start)))
+    }
 
     // MARK: - Totals and marks
 

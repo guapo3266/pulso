@@ -44,11 +44,19 @@ jobs:
       - uses: actions/checkout@v4
       - run: sh Tools/xcode26.sh
       - name: swift test
+        env:
+          CARATULAS: ${{ github.workspace }}/caratulas
         run: |
           set -o pipefail
           swift test --package-path Packages/BandKit --parallel 2>&1 | tee test.log | grep -vE "^\[[0-9]+/[0-9]+\]" | tail -n 200
       - if: failure()
         run: grep -E "error:|failed" test.log | sort -u | head -n 100
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caratulas
+          path: caratulas
+          if-no-files-found: ignore
+          retention-days: 14
 
   capturas:
     name: Capturas

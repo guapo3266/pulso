@@ -15,6 +15,7 @@ final class BandControls {
     var hasFailed = false
 
     let weather: WeatherFeed
+    let faces: BandFaces
 
     @ObservationIgnored private let link: BandLink
     @ObservationIgnored private let ringer = Ringer()
@@ -28,6 +29,7 @@ final class BandControls {
     init(link: BandLink) {
         self.link = link
         weather = WeatherFeed(link: link)
+        faces = BandFaces(link: link)
         if let data = UserDefaults.standard.data(forKey: Self.key), let saved = try? JSONDecoder().decode([String: Bool].self, from: data) {
             choices = saved.reduce(into: [:]) { result, item in BandSetting(rawValue: item.key).map { result[$0] = item.value } }
         }
@@ -175,13 +177,14 @@ final class BandControls {
 }
 
 extension BandCapabilities {
+    var hasFaces: Bool { supports(WatchFaces.serviceId, 0x01) }
     var hasAlarms: Bool { supports(0x08, 0x01) && supports(0x08, 0x03) }
     var hasWeather: Bool { supports(BandWeather.serviceId, BandWeather.Command.current) }
     var settings: [BandSetting] { BandSetting.allCases.filter(supports) }
 
 #if DEBUG
     static let demo: BandCapabilities = {
-        var result = BandCapabilities(commands: [0x01: [0x04, 0x09], 0x07: [0x16, 0x17, 0x24], 0x08: [0x01, 0x03], 0x0F: [0x01]])
+        var result = BandCapabilities(commands: [0x01: [0x04, 0x09], 0x07: [0x16, 0x17, 0x24], 0x08: [0x01, 0x03], 0x0F: [0x01], 0x27: [0x01]])
         result.expanded = [UInt8](repeating: 0xFF, count: 32)
         return result
     }()

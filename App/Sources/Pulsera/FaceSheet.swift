@@ -1,0 +1,208 @@
+import SwiftUI
+
+// A face as it will look on the band, to be placed and sent
+struct FaceSheet: View {
+    @Environment(BandLink.self) private var link
+    @Environment(BandControls.self) private var controls
+    @Environment(\.dismiss) private var dismiss
+    @State private var layout = PhotoFace.Layout.top
+    @State private var ink = Color.white
+    @State private var place: PhotoPlace
+    // Where it was when the fingers came down
+    @State private var start: PhotoPlace?
+    @State private var isDone = false
+
+    private let draft: BandFaces.Draft
+
+    init(draft: BandFaces.Draft) {
+        self.draft = draft
+        if case .photo(let photo) = draft.content { _place = State(initialValue: PhotoPlace(photo)) } else { _place = State(initialValue: PhotoPlace(nil)) }
+    }
+
+    private var faces: BandFaces { controls.faces }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 24) {
+                FaceFrame { picture }
+                    .overlay {
+                        if let progress = faces.progress { InstallProgress(progress: progress) }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if case .photo(let photo) = draft.content { choices(photo) }
+                Button { install() } label: { Text("Instalar").frame(maxWidth: .infinity) }
+                    .mainAction()
+                    .disabled(link.state != .ready || faces.progress != nil)
+            }
+            .padding(24)
+            .background(Color.backdrop)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar", systemImage: "xmark") { dismiss() }.disabled(faces.progress != nil)
+                }
+            }
+        }
+        .interactiveDismissDisabled(faces.progress != nil)
+        .sensoryFeedback(.success, trigger: isDone)
+        .alert(faces.problem ?? "", isPresented: Binding { faces.problem != nil } set: { if !$0 { faces.problem = nil } }) {}
+    }
+
+    @ViewBuilder private var picture: some View {
+        switch draft.content {
+        case .photo(let photo):
+            GeometryReader { proxy in
+                Image(decorative: face(photo, layout).preview(.now, scale: 2.5), scale: 1)
+                    .resizable()
+                    .gesture(moving(width: proxy.size.width), isEnabled: faces.progress == nil)
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Foto con la hora")
+        case .package(let package):
+            if let cover = package.cover.flatMap(UIImage.init(data:)) {
+                Image(uiImage: cover).resizable()
+            } else {
+                Text(package.title).foregroundStyle(.white)
+            }
+        }
+    }
+
+    private func moving(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 1).simultaneously(with: MagnifyGesture())
+            .onChanged { value in
+                let from = start ?? place
+                start = from
+                place = from.moved(by: value.first?.translation ?? .zero, zoomed: value.second?.magnification ?? 1, width: width)
+            }
+            .onEnded { _ in start = nil }
+    }
+
+    // Each one as it would look
+    private func choices(_ photo: CGImage) -> some View {
+        HStack(spacing: 16) {
+            ForEach(PhotoFace.Layout.allCases) { option in
+                Button { layout = option } label: {
+                    FaceFrame(isChosen: option == layout) {
+                        Image(decorative: face(photo, option).preview(.now), scale: 1).resizable()
+                    }
+                }
+                .buttonStyle(CardButtonStyle())
+                .accessibilityLabel(option.name)
+                .accessibilityAddTraits(option == layout ? .isSelected : [])
+            }
+            ColorPicker("Color de la hora", selection: $ink, supportsOpacity: false)
+                .labelsHidden()
+                .scaleEffect(1.4)
+                .frame(width: 56)
+        }
+        .frame(height: 104)
+        .disabled(faces.progress != nil)
+    }
+
+    private func face(_ photo: CGImage, _ layout: PhotoFace.Layout) -> PhotoFace {
+        PhotoFace(photo: photo, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
+    }
+
+    private func install() {
+        Task {
+            let isInstalled: Bool
+            switch draft.content {
+            case .photo(let photo):
+                let face = face(photo, layout)
+                let cover = UIImage(cgImage: face.preview(scale: 2))
+                isInstalled = await faces.install(face.file(title: "Foto"), cover: cover)
+            case .package(let package):
+                isInstalled = await faces.install(package.face, cover: package.cover.flatMap(UIImage.init(data:)))
+            }
+            guard isInstalled else { return }
+            isDone.toggle()
+            dismiss()
+        }
+    }
+}
+
+private struct InstallProgress: View {
+    let progress: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.25), lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(.white, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            // All sent: the band is storing it
+            if progress >= 1 { ProgressView().tint(.white) }
+        }
+        .frame(width: 64, height: 64)
+        .padding(20)
+        .background(.black.opacity(0.55), in: .circle)
+        .animation(.smooth, value: progress)
+        .accessibilityElement()
+        .accessibilityLabel("Instalando, \(Int(progress * 100)) por ciento")
+    }
+}
+
+// Which part of the photo is on the screen. It always covers it.
+struct PhotoPlace: Equatable {
+    private var size = CGSize(width: 1, height: 1)
+    private var centre = CGPoint(x: 0.5, y: 0.5)
+    private var zoom: CGFloat = 1
+
+    init(_ photo: CGImage?) {
+        guard let photo else { return }
+        size = CGSize(width: photo.width, height: photo.height)
+        centre = CGPoint(x: size.width / 2, y: size.height / 2)
+    }
+
+    var area: CGRect {
+        let shape = CGFloat(PhotoFace.width) / CGFloat(PhotoFace.height)
+        let height = min(size.height, size.width / shape) / zoom
+        let width = height * shape
+        return CGRect(x: min(max(0, centre.x - width / 2), size.width - width), y: min(max(0, centre.y - height / 2), size.height - height), width: width, height: height)
+    }
+
+    func moved(by translation: CGSize, zoomed: CGFloat, width: CGFloat) -> PhotoPlace {
+        var new = self
+        new.zoom = min(6, max(1, zoom * zoomed))
+        let before = area
+        let scale = new.area.width / width
+        new.centre = CGPoint(x: before.midX - translation.width * scale, y: before.midY - translation.height * scale)
+        // Not further than it can go, or the way back would begin with nothing moving
+        let kept = new.area
+        new.centre = CGPoint(x: kept.midX, y: kept.midY)
+        return new
+    }
+}
+
+extension PhotoFace.Layout {
+    var name: String {
+        switch self {
+        case .top: "Hora arriba"
+        case .bottom: "Hora abajo"
+        case .tall: "Hora grande"
+        }
+    }
+}
+
+extension PhotoFace.Ink {
+    init(_ color: Color) {
+        let parts = color.resolve(in: EnvironmentValues())
+        func byte(_ part: Float) -> UInt8 { UInt8(max(0, min(1, part)) * 255) }
+        self.init(red: byte(parts.red), green: byte(parts.green), blue: byte(parts.blue))
+    }
+}
+
+extension PhotoFace.Moment {
+    static var now: PhotoFace.Moment {
+        let parts = Calendar.current.dateComponents([.hour, .minute, .weekday, .day], from: Date())
+        return PhotoFace.Moment(hour: parts.hour ?? 10, minute: parts.minute ?? 8, weekday: ((parts.weekday ?? 2) + 5) % 7 + 1, day: parts.day ?? 1)
+    }
+}
+
+private extension Weekday {
+    // LUN, MAR ... DOM
+    static var fromMonday: [String] {
+        let names = Calendar.current.shortStandaloneWeekdaySymbols.map { String($0.prefix(3)).uppercased() }
+        return Array(names[1...]) + [names[0]]
+    }
+}

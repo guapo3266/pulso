@@ -699,6 +699,26 @@ final class BandLink: NSObject {
         }
     }
 
+    // For what takes a while and must not be mixed with a reading, which is waited for
+    func performAlone<T>(_ label: String, _ work: @escaping (HuaweiSession) async throws -> T) async throws -> T {
+        while commands.current != nil, state == .ready { try await Task.sleep(for: .milliseconds(200)) }
+        guard state == .ready else { throw HuaweiSessionError.disconnected }
+        let time = BackgroundTime(label)
+        defer { time.end() }
+        return try await withCheckedThrowingContinuation { continuation in
+            commands.run(label, { [self] in
+                do {
+                    let result = try await work(session)
+                    note(.success, label)
+                    continuation.resume(returning: result)
+                } catch {
+                    note(.error, "\(label): \(error)")
+                    continuation.resume(throwing: error)
+                }
+            }, failed: { _ in })
+        }
+    }
+
     func tell(_ work: (HuaweiSession) -> Void) {
         if state == .ready { work(session) }
     }

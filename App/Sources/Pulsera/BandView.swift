@@ -21,6 +21,7 @@ struct BandView: View {
         VStack(spacing: 12) {
             band.padding(.vertical, 24)
             BandRows()
+            BackupRow()
             logRow
             forgetRow
         }

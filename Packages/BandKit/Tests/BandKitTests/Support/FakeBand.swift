@@ -115,6 +115,35 @@ final class FakeBand {
     // When the weather it was last told is from
     private(set) var weatherTime: Int?
 
+    struct Workout {
+        var start: Int
+        var end: Int
+        var more: [UInt8] = []              // of its totals
+        var packets: [[UInt8]] = []         // header and records, as they travel
+        var paces: [[UInt8]] = []
+    }
+
+    var workouts: [Workout] = []
+    // More than this many it cannot list at once
+    var listsWorkouts = 100
+
+    struct Face: Equatable {
+        var id: String
+        var version = "1.0.0"
+        var type: Int
+        var name = ""
+    }
+
+    var faces: [Face] = []
+    // What it lists a new face as, when not by the name it came with
+    var renamesFacesTo: String?
+    // The error it stops a file with, after this many bytes
+    var uploadError: (code: Int, after: Int)?
+    var wantsPlainPieces = false
+    private(set) var uploaded: [UInt8] = []
+    private var upload: (name: [UInt8], size: Int, hash: [UInt8], index: Int, asked: Int)?
+    private static let unit = 1000, stretch = 2500
+
     // MARK: - What a test can look at
 
     private(set) var received: [Message] = []
@@ -206,6 +235,7 @@ final class FakeBand {
 
     private func understand(_ payload: [UInt8], frames: Int) {
         let service = payload[0], command = payload[1]
+        if service == 0x28, command == 0x06 { return piece(Array(payload[2...])) }
         guard var tags = Tags(Array(payload[2...])) else { return complaints.append("bad TLV") }
         let isEncrypted = tags[0x7C] == [1]
         if isEncrypted {
@@ -359,12 +389,108 @@ final class FakeBand {
             let isRight = weatherTime.map { start in days == days.indices.map { start + $0 * 86400 } } ?? false
             isRight ? sendSuccess(message) : send(0x0F, 0x08, Wire.tlv([0x7F: Wire.be(0x1C139, 4)]))
 
+        case (0x17, 0x07):
+            guard let period = tags.inside(0x81) else { return complaints.append("no period") }
+            let wanted = workouts.indices.filter { isWanted(workouts[$0].start, period) }
+            guard wanted.count <= listsWorkouts else { return send(0x17, 0x07, Wire.tlv([0x7F: Wire.be(0x186AA, 4)])) }
+            let list = wanted.reduce(Wire.tlv([0x02: Wire.be(wanted.count, 2)])) { list, i in
+                list + Wire.tlv([0x85: Wire.tlv([0x06: Wire.be(i + 1, 2), 0x07: Wire.be(workouts[i].packets.count, 2), 0x08: Wire.be(workouts[i].paces.count, 2)])])
+            }
+            send(0x17, 0x07, Wire.tlv([0x81: list]))
+        case (0x17, 0x08), (0x17, 0x0A), (0x17, 0x0C):
+            guard let box = tags.inside(0x81), let number = box.number(0x02), workouts.indices.contains(number - 1) else { return complaints.append("no such workout") }
+            let workout = workouts[number - 1], id = Wire.tlv([0x02: Wire.be(number, 2)])
+            if message.command == 0x08 {
+                return send(0x17, 0x08, Wire.tlv([0x81: id + Wire.tlv([0x04: Wire.be(workout.start, 4), 0x05: Wire.be(workout.end, 4)]) + workout.more]))
+            }
+            let tag: UInt8 = message.command == 0x0A ? 0x03 : 0x08, packets = message.command == 0x0A ? workout.packets : workout.paces
+            guard let index = box.number(tag), packets.indices.contains(index), message.command == 0x0C || box[0x07] == [] else { return complaints.append("no such packet") }
+            send(0x17, message.command, Wire.tlv([0x81: id + Wire.tlv([tag: Wire.be(index, 2)]) + packets[index]]))
+
+        case (0x27, 0x02):
+            let list = faces.reduce([UInt8]()) { list, face in
+                list + Wire.tlv([0x82: Wire.tlv([0x03: Array(face.id.utf8), 0x04: Array(face.version.utf8), 0x05: [UInt8(face.type)]])])
+            }
+            send(0x27, 0x02, Wire.tlv([0x81: list]))
+        case (0x27, 0x03):
+            guard let i = faces.firstIndex(where: { $0.id == tags.text(0x01) && $0.version == tags.text(0x02) }) else {
+                return send(0x27, 0x03, Wire.tlv([0x7F: Wire.be(0x222E0, 4)]))
+            }
+            if tags[0x03] == [2] {
+                faces.remove(at: i)
+            } else {
+                for j in faces.indices { faces[j].type = faces[j].type & ~1 | (j == i ? 1 : 0) }
+            }
+            send(0x27, 0x03, Wire.tlv([0x7F: Wire.be(0, 4)]))
+        case (0x27, 0x06):
+            let names = (tags.inside(0x82)?.items ?? []).reduce([UInt8]()) { list, item in
+                guard let id = Tags(item.value)?.text(0x04), let face = faces.first(where: { $0.id == id }), !face.name.isEmpty else { return list }
+                return list + Wire.tlv([0x83: Wire.tlv([0x04: Array(id.utf8), 0x05: Array(face.name.utf8)])])
+            }
+            send(0x27, 0x06, Wire.tlv([0x82: names]))
+        case (0x27, 0x05):
+            if tags.number(0x7F) != Self.success { complaints.append("face not confirmed") }
+            let id = tags.text(0x01) ?? ""
+            faces.append(Face(id: renamesFacesTo ?? id, type: 4))
+
+        case (0x28, 0x02):
+            uploaded = []
+            upload = (tags[0x01] ?? [], tags.number(0x02) ?? 0, [], 0, 0)
+            if tags[0x03] == [1], (tags[0x05] ?? []) + [0x5F] + (tags[0x06] ?? []) != tags[0x01] { complaints.append("name and version") }
+            sendSuccess(message)
+            send(0x28, 0x03, Wire.tlv([0x01: [9]]))
+        case (0x28, 0x03):
+            upload?.hash = tags[0x03] ?? []
+            if tags[0x01] != [9] { complaints.append("another file") }
+            send(0x28, 0x04, Wire.tlv([0x01: [9], 0x05: Wire.be(Self.unit, 2)]) + (wantsPlainPieces ? Wire.tlv([0x09: [1]]) : []))
+        case (0x28, 0x04):
+            if tags[0x01] != [9] || tags.number(0x7F) != Self.success || (tags[0x09] == [1]) != wantsPlainPieces { complaints.append("parameters") }
+            askForMore()
+        case (0x28, 0x07):
+            if tags[0x01] != [9] || tags.number(0x7F) != Self.success { complaints.append("result") }
+            guard let name = upload?.name else { return }
+            upload = nil
+            let parts = String(decoding: name, as: UTF8.self).split(separator: "_").map { Array($0.utf8) }
+            send(0x27, 0x05, Wire.tlv([0x01: parts[0], 0x02: parts[1], 0x03: [2]]))
+
         // It does as it is told and says nothing
         case (0x37, 0x01), (0x0B, 0x02): break
 
         case (0x2C, _): fileService(message)
         default: sendSuccess(message)
         }
+    }
+
+    // MARK: - A file from the phone
+
+    private func askForMore() {
+        guard let upload else { return }
+        self.upload?.index = 0
+        self.upload?.asked = min(Self.stretch, upload.size - uploaded.count)
+        send(0x28, 0x05, Wire.tlv([0x01: [9], 0x02: Wire.be(uploaded.count, 4), 0x03: Wire.be(min(Self.stretch, upload.size - uploaded.count), 4)]))
+    }
+
+    private func piece(_ body: [UInt8]) {
+        var body = body
+        if !wantsPlainPieces {
+            guard let tags = Tags(body), tags[0x7C] == [1], let sessionKey, let iv = tags[0x7D], let cipher = tags[0x7E],
+                  let plain = link.usesGCM ? Wire.gcmOpen(cipher, sessionKey, iv) : Wire.cbcOpen(cipher, sessionKey, iv) else { return complaints.append("piece not encrypted") }
+            body = plain
+        }
+        guard let upload else { return complaints.append("a piece nobody asked for") }
+        let offset = body[2..<6].reduce(0) { $0 * 256 + Int($1) }
+        guard body[0] == 9, Int(body[1]) == upload.index, offset == uploaded.count, body.count - 6 <= Self.unit else { return complaints.append("piece out of place") }
+        uploaded += body[6...]
+        self.upload?.index += 1
+        self.upload?.asked -= body.count - 6
+        if let uploadError, uploaded.count >= uploadError.after {
+            self.upload = nil
+            return send(0x28, 0x08, Wire.tlv([0x7F: Wire.be(uploadError.code, 4)]))
+        }
+        guard self.upload?.asked == 0 else { return }
+        if uploaded.count < upload.size { return askForMore() }
+        if upload.hash != Wire.sha256(uploaded) { complaints.append("wrong hash") }
+        send(0x28, 0x07, Wire.tlv([0x01: [9], 0x02: [1]]))
     }
 
     private var records: [[UInt8]] = []
