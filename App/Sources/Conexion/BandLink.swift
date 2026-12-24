@@ -281,7 +281,7 @@ final class BandLink: NSObject {
         defaults.removeObject(forKey: Key.paired)
         hasPaired = false
         accountRejected = false
-        state = .noBand
+        state = idleState
     }
 
     // After a failure, or when the band no longer knows this iPhone
@@ -365,12 +365,11 @@ final class BandLink: NSObject {
     }
 
     private var idleState: State {
-        guard policy.band != nil else { return .noBand }
         if policy.isReleased { return .released }
         switch central?.state {
         case .poweredOff: return .bluetoothOff
         case .unauthorized: return .bluetoothDenied
-        default: return .connecting
+        default: return policy.band == nil ? .noBand : .connecting
         }
     }
 
@@ -560,6 +559,8 @@ final class BandLink: NSObject {
         heartRate = nil
         heartRateHistory = []
         Task {
+            // Closed again before it opened: opening now would leave the sensor on
+            guard isMeasuring else { return }
             do {
                 try await session.startHeartRate()
             } catch {

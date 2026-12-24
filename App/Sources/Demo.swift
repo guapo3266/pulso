@@ -7,11 +7,21 @@ struct Demo {
     static let requested: Demo? = {
         let defaults = UserDefaults.standard
         guard ProcessInfo.processInfo.arguments.contains("-demo") else { return nil }
+        useEvening()
         return Demo(name: defaults.string(forKey: "pantalla") ?? "hoy")
     }()
 
     let name: String
     let model: AppModel
+
+    // A day that is almost complete whatever the time where this runs: the time zone in which it is 9 in the evening
+    private static func useEvening() {
+        let hour = Int(Date().timeIntervalSince1970) / 3600 % 24
+        let ahead = (21 - hour + 36) % 24 - 12
+        // Etc/GMT names count the other way round
+        setenv("TZ", "Etc/GMT" + (ahead == 0 ? "" : String(format: "%+d", -ahead)), 1)
+        NSTimeZone.resetSystemTimeZone()
+    }
 
     private init(name: String) {
         self.name = name
