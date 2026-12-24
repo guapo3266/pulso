@@ -79,6 +79,8 @@ final class BandLink: NSObject {
     @ObservationIgnored private var channelTask: Task<Void, Never>?
     // The person asked to pair: without it a band without a saved key is not asked for a PIN again and again
     @ObservationIgnored private var pairingRequested = false
+    // And a saved key that no longer works may be replaced, once
+    @ObservationIgnored private var mayRenewKey = false
     @ObservationIgnored private var failedConnects = 0
     // Since the last time the band was ready
     @ObservationIgnored private var failedPairings = 0
@@ -306,6 +308,7 @@ final class BandLink: NSObject {
         self.account = account
         policy.use(band.id)
         pairingRequested = true
+        mayRenewKey = true
         failedPairings = 0
         nextWait = 0
         connect(.person)
@@ -314,6 +317,7 @@ final class BandLink: NSObject {
     // Nothing else is tried until the person says so
     private func giveUp(_ problem: Problem) {
         pairingRequested = false
+        mayRenewKey = false
         if hasPaired { cut() } else { chooseAgain() }
         state = .failed(problem)
     }
@@ -335,16 +339,20 @@ final class BandLink: NSObject {
         guard hasPaired, let band = policy.band, known(band) != nil else { return chooseAgain() }
         if case .failed(.pairingReplaced) = state { session.forgetPairing(for: band.uuidString) }
         pairingRequested = true
+        mayRenewKey = true
         failedPairings = 0
         nextWait = 0
         reconnect()
     }
 
-    func forgetBand() {
+    // The account ID stays for the next pairing, unless told otherwise
+    func forgetBand(andAccount: Bool = false) {
         chooseAgain()
-        credentials.set(nil, for: CredentialStore.huaweiAccountKey)
         for key in [Key.info, Key.capabilities, Key.lastSync, Key.battery, Key.unfinished] { defaults.removeObject(forKey: key) }
-        account = nil
+        if andAccount {
+            credentials.set(nil, for: CredentialStore.huaweiAccountKey)
+            account = nil
+        }
         info = nil
         battery = nil
         capabilities = nil
@@ -375,7 +383,11 @@ final class BandLink: NSObject {
 
     func takeBack() {
         guard let band = policy.band else { return }
+        note(.info, "Conectar")
         policy.use(band)
+        // Huawei Health may have paired the band for itself meanwhile
+        pairingRequested = true
+        mayRenewKey = true
         failedPairings = 0
         nextWait = 0
         connect(.person)
@@ -488,6 +500,7 @@ final class BandLink: NSObject {
             try await session.pair(band: band.uuidString)
             try checkConnection()
             pairingRequested = false
+            mayRenewKey = false
             state = .pairing(.settingUp)
             let offset = TimeZone.current.secondsFromGMT()
             let setup = try await session.setUp(bandName: peripheral?.name ?? "", account: account, known: capabilities)
@@ -522,32 +535,45 @@ final class BandLink: NSObject {
         // The connection is gone or being replaced: didDisconnectPeripheral decides what comes next
         if case HuaweiSessionError.disconnected = error { return }
         if state == .ready || policy.isReleased { return }
-        if case HuaweiAuthError.pairingReplaced = error {
-            pairingRequested = false
-            state = .failed(.pairingReplaced)
-            return
-        }
         switch error {
+        case HuaweiAuthError.pairingReplaced:
+            handle(.rejected, .pairingReplaced)
         case HuaweiSessionError.timeout where state == .pairing(.confirmOnBand), HuaweiAuthError.watchError where state == .pairing(.confirmOnBand):
             giveUp(.other("No se aceptó en la pulsera"))
         case HuaweiSessionError.timeout:
-            tryAgain(after: .other("La pulsera no respondió"))
+            handle(.silent, .other("La pulsera no respondió"))
         default:
-            tryAgain(after: .other("No se pudo emparejar"))
+            handle(.silent, .other("No se pudo emparejar"))
         }
     }
 
-    // On a fresh link: the band can still hold the encrypted session of the app's last run, or another app's, and ignore
-    // a new handshake on this one. With someone looking it ends in a button; otherwise it goes on, less and less often.
-    private func tryAgain(after problem: Problem) {
-        let hasKey = policy.band.map { session.hasPairing(for: $0.uuidString) } ?? false
+    // Again always on a fresh link: the band can still hold the encrypted session of the app's last run, or another
+    // app's, and ignore a new handshake on this one.
+    private func handle(_ failure: PairingRetry.Failure, _ problem: Problem) {
         failedPairings += 1
-        guard hasKey, hasPaired || failedPairings < 3 else { return giveUp(problem) }
-        if failedPairings >= 3 {
-            if UIApplication.shared.applicationState == .active { return giveUp(problem) }
-            nextWait = laterWait
+        let hasKey = policy.band.map { session.hasPairing(for: $0.uuidString) } ?? false
+        let retry = PairingRetry(hasPaired: hasPaired, hasKey: hasKey, mayRenewKey: mayRenewKey,
+                                 isVisible: UIApplication.shared.applicationState == .active)
+        switch retry.step(after: failure, during: stage, failures: failedPairings) {
+        case .again: break
+        case .againLater: nextWait = laterWait
+        case .withNewKey:
+            note(.info, "La clave guardada ya no vale: emparejar otra vez")
+            mayRenewKey = false
+            failedPairings = 0
+            if let band = policy.band { session.forgetPairing(for: band.uuidString) }
+        case .askThePerson:
+            pairingRequested = false
+            mayRenewKey = false
+            state = .failed(.pairingReplaced)
+            return
+        case .giveUp: return giveUp(problem)
         }
-        reconnect()
+        if failure == .hungUp { connect(.connectionLost) } else { reconnect() }
+    }
+
+    private var stage: PairingStage {
+        if case .pairing(let current) = state { current } else { .none }
     }
 
     private var laterWait: Int { min(longestWait, 15 << min(max(0, failedPairings - 3), 5)) }
@@ -555,8 +581,6 @@ final class BandLink: NSObject {
     private var longestWait: Int { UIApplication.shared.applicationState == .active ? 15 : 300 }
 
     private func connectionLost(_ error: Error?) {
-        var stage = PairingStage.none
-        if case .pairing(let current) = state { stage = current }
         let wasRenewing = isRenewing
         clearConnection()
         if (error as? CBError)?.code == .peerRemovedPairingInformation {
@@ -567,26 +591,12 @@ final class BandLink: NSObject {
             // Only pairing again helps
             peripheral = nil
         } else if stage != .none || !(hasPaired || wasRenewing) {
-            hungUp(during: stage)
+            // The band left in the middle of the pairing or the setup
+            handle(.hungUp, .other("La pulsera cortó el emparejamiento"))
         } else {
             connect(.connectionLost)
         }
         saveLogIfHidden()
-    }
-
-    // The band left in the middle of the pairing or the setup
-    private func hungUp(during stage: PairingStage) {
-        failedPairings += 1
-        let hasKey = policy.band.map { session.hasPairing(for: $0.uuidString) } ?? false
-        if hasPaired, hasKey {
-            // It happens at the edge of its range. Never given up, but less and less often.
-            connect(.connectionLost, after: failedPairings < 3 ? 0 : laterWait)
-        } else if failedPairings < 3, hasKey || stage == .none || stage == .negotiating {
-            connect(.connectionLost)
-        } else {
-            // Once the band has asked on its screen, someone said no or let it pass: asking again is up to the person
-            giveUp(.other("La pulsera cortó el emparejamiento"))
-        }
     }
 
     // A failed connection is rare and passing (CBCentralManager.h): 2, 4, 8, 16, 32 and 64 s
@@ -870,7 +880,7 @@ extension BandLink: @preconcurrency CBCentralManagerDelegate {
             try? await Task.sleep(for: .seconds(patience))
             guard !Task.isCancelled, let self, self.state == .connecting else { return }
             self.note(.error, "El canal no se abrió")
-            self.tryAgain(after: .other("La pulsera no respondió"))
+            self.handle(.silent, .other("La pulsera no respondió"))
         }
     }
 
@@ -898,7 +908,7 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard isCurrent(peripheral) else { return }
         guard let service = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
-            tryAgain(after: .other(error == nil ? "No es una pulsera Huawei" : "No se pudo abrir el canal"))
+            handle(.silent, .other(error == nil ? "No es una pulsera Huawei" : "No se pudo abrir el canal"))
             return
         }
         peripheral.discoverCharacteristics([Self.writeUUID, Self.notifyUUID], for: service)
@@ -909,7 +919,7 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
         writeCharacteristic = service.characteristics?.first { $0.uuid == Self.writeUUID }
         notifyCharacteristic = service.characteristics?.first { $0.uuid == Self.notifyUUID }
         guard writeCharacteristic != nil, let notifyCharacteristic else {
-            tryAgain(after: .other(error == nil ? "No es una pulsera Huawei" : "No se pudo abrir el canal"))
+            handle(.silent, .other(error == nil ? "No es una pulsera Huawei" : "No se pudo abrir el canal"))
             return
         }
         peripheral.setNotifyValue(true, for: notifyCharacteristic)
@@ -919,7 +929,7 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
         guard isCurrent(peripheral), characteristic.uuid == Self.notifyUUID else { return }
         if let error {
             note(.error, "Canal: \(error.localizedDescription)")
-            tryAgain(after: .other("No se pudo abrir el canal"))
+            handle(.silent, .other("No se pudo abrir el canal"))
             return
         }
         guard characteristic.isNotifying else { return }

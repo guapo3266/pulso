@@ -69,6 +69,7 @@ struct BandView: View {
         .buttonStyle(CardButtonStyle())
         .confirmationDialog("Habrá que emparejarla otra vez. El historial no se borra.", isPresented: $isForgetting, titleVisibility: .visible) {
             Button("Olvidar pulsera", role: .destructive) { link.forgetBand() }
+            Button("Olvidar también mi ID", role: .destructive) { link.forgetBand(andAccount: true) }
         }
     }
 

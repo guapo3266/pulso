@@ -74,8 +74,6 @@ enum DemoData {
         session.hrv = Int.random(in: 38...58, using: &random)
         session.hrvBaseline = 36...56
         session.heartRate = Int.random(in: 54...59, using: &random)
-        session.lowestHeartRate = Int.random(in: 47...51, using: &random)
-        session.highestHeartRate = Int.random(in: 72...84, using: &random)
         session.spo2 = Int.random(in: 95...97, using: &random)
         session.lowestSpO2 = Int.random(in: 90...93, using: &random)
         session.breathing = Int.random(in: 13...16, using: &random)

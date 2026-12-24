@@ -64,6 +64,8 @@ struct SleepView: View {
                     }
                 }
             }
+            // As tall as its cards need, and each card as tall as its row
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -262,6 +264,7 @@ private struct NightFigureCard: View {
             default: EmptyView()
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .card()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(figure.name)
