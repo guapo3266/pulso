@@ -95,6 +95,12 @@ actor HistoryStore {
         return result
     }
 
+    // The day the history begins, so going back ends there
+    func firstDay() -> Date? {
+        let names = try? FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: "dias").path)
+        return names?.min().flatMap { try? Date(String($0.prefix(10)), strategy: .iso8601.year().month().day()) }
+    }
+
     // MARK: - Files
 
     private func day(_ key: Int) throws -> HistoryFiles.Day {

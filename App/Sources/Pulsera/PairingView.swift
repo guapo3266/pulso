@@ -1,0 +1,127 @@
+import SwiftUI
+
+struct PairingView: View {
+    @Environment(BandLink.self) private var link
+    @State private var typed = ""
+    @State private var chosen: BandLink.Found?
+    @State private var needsAccount = 0
+    @FocusState private var isWriting: Bool
+
+    private var account: AccountID? { AccountID(typed) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 28) {
+                    BandDrawing(face: link.state.face(battery: nil, isSyncing: false, progress: nil), height: 230)
+                    if link.state == .noBand {
+                        VStack(spacing: 12) {
+                            field
+                            ForEach(link.found) { row($0) }
+                        }
+                        .transition(.opacity)
+                    } else {
+                        BandRecovery().transition(.opacity)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 24)
+                .animation(.smooth, value: link.state)
+                .animation(.smooth, value: link.found)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: .infinity)
+            .background(Color.backdrop)
+            .toolbar {
+                if canCancel {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar", role: .cancel) { link.chooseAgain() } }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Listo", systemImage: "checkmark") { isWriting = false }
+                }
+            }
+        }
+        .onAppear { if typed.isEmpty, let known = link.account { typed = known.grouped } }
+        // Only while there is something to choose
+        .onChange(of: link.state == .noBand, initial: true) { _, isChoosing in
+            if isChoosing { link.startSearch() } else { link.stopSearch() }
+        }
+        .onDisappear { link.stopSearch() }
+        .alert(account?.grouped ?? "", isPresented: Binding { chosen != nil } set: { if !$0 { chosen = nil } }, presenting: chosen) { band in
+            Button("Cancelar", role: .cancel) {}
+            Button("Emparejar") { if let account { link.pair(band, account: account) } }
+        } message: { _ in
+            Text("Un ID que no sea el de tu cuenta puede hacer que la pulsera pida restablecerse.")
+        }
+        .sensoryFeedback(.error, trigger: needsAccount)
+    }
+
+    // A pairing under way, or one that failed
+    private var canCancel: Bool {
+        switch link.state {
+        case .connecting, .pairing, .failed: true
+        default: false
+        }
+    }
+
+    private var field: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.crop.circle")
+                .foregroundStyle(.secondary)
+                .imageScale(.large)
+            TextField("ID de cuenta de Huawei", text: $typed, axis: .vertical)
+                .font(.body.monospacedDigit())
+                .keyboardType(.numberPad)
+                .focused($isWriting)
+                .onChange(of: typed) {
+                    let grouped = AccountID.group(String(typed.filter { $0.isASCII && $0.isNumber }.prefix(32)))
+                    if grouped != typed { typed = grouped }
+                }
+            if typed.isEmpty {
+                PasteButton(payloadType: String.self) { texts in
+                    Task { @MainActor in typed = texts.first ?? "" }
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.capsule)
+            } else if account != nil {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .accessibilityLabel("Válido")
+            }
+        }
+        .frame(minHeight: 32)
+        .card(padding: 14)
+        .phaseAnimator([0, -8, 8, -4, 0], trigger: needsAccount) { $0.offset(x: $1) } animation: { _ in .linear(duration: 0.07) }
+        .onTapGesture { isWriting = true }
+    }
+
+    private func row(_ band: BandLink.Found) -> some View {
+        Button {
+            if account == nil {
+                needsAccount += 1
+                isWriting = true
+            } else {
+                isWriting = false
+                chosen = band
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "applewatch.side.right")
+                    .imageScale(.large)
+                    .foregroundStyle(.tint)
+                Text(band.name)
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: 32)
+            .card(padding: 14)
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityHint(account == nil ? "Antes hace falta el ID de cuenta" : "")
+    }
+}

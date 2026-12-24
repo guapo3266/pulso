@@ -81,4 +81,5 @@ enum Metric: String, CaseIterable, Identifiable, Hashable {
 
 extension Color {
     static let sleep = Color(light: 0x6A4CE2, dark: 0x9887EF)
+    static let breathing = Color(light: 0x0E8FA8, dark: 0x2FA9C2)
 }

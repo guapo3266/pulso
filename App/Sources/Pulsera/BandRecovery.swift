@@ -1,0 +1,68 @@
+import SwiftUI
+
+// What the band's state needs said, and the way out of it. Nothing when there is nothing to do.
+struct BandRecovery: View {
+    @Environment(BandLink.self) private var link
+
+    var body: some View {
+        VStack(spacing: 20) {
+            if let phrase {
+                Text(phrase)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: 12) {
+                switch link.state {
+                case .released:
+                    main("Conectar") { link.takeBack() }
+                case .bluetoothOff:
+                    main("Abrir Ajustes", action: Self.openBluetooth)
+                case .bluetoothDenied:
+                    main("Abrir Ajustes", action: Self.openPulso)
+                case .failed(.pairingReplaced):
+                    main("Emparejar otra vez") { link.pairAgain() }
+                case .failed(.removedByBand):
+                    main("Abrir Ajustes", action: Self.openBluetooth)
+                    Button("Reintentar") { link.pairAgain() }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                case .failed(.other):
+                    main("Reintentar") { link.pairAgain() }
+                case .noBand, .connecting, .pairing, .ready:
+                    EmptyView()
+                }
+            }
+        }
+    }
+
+    private var phrase: String? {
+        switch link.state {
+        case .released: "En Huawei Health"
+        case .bluetoothOff: "Bluetooth está apagado"
+        case .bluetoothDenied: "Pulso no puede usar Bluetooth"
+        case .pairing(.confirmOnBand): "Acepta en la pulsera"
+        case .failed(.pairingReplaced): "La pulsera ya no reconoce este iPhone"
+        case .failed(.removedByBand): "Olvida la pulsera en los ajustes de Bluetooth"
+        case .failed(.other(let reason)): reason
+        case .noBand, .connecting, .pairing, .ready: nil
+        }
+    }
+
+    private func main(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+    }
+
+    private static func openPulso() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    // The Bluetooth page has no public address; without it, Pulso's own page is one step away
+    private static func openBluetooth() {
+        guard let url = URL(string: "App-prefs:Bluetooth") else { return }
+        UIApplication.shared.open(url) { opened in if !opened { openPulso() } }
+    }
+}
