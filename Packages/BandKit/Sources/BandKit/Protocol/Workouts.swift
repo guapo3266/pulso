@@ -23,6 +23,8 @@ enum Workouts {
     // nil when it is not all there: the answer is an error, or was cut
     static func list(_ tlv: HuaweiTLV) -> [Entry]? {
         guard let container = tlv.nested(0x81), let count = container.int(0x02) else { return nil }
+        // A Band 10 with none still sends one entry, a blank one
+        guard count > 0 else { return [] }
         let entries = container.all(0x85).compactMap { entry in
             entry.int(0x06).map { Entry(number: $0, dataCount: entry.int(0x07) ?? 0, paceCount: entry.int(0x08) ?? 0) }
         }
@@ -122,7 +124,10 @@ extension HuaweiSession {
         let response = try await request(Workouts.serviceId, Workouts.Command.list, Workouts.listRequest(from: start, to: end), label: "Entrenamientos")
         if let entries = response.tlv.flatMap(Workouts.list) { return entries }
         guard halvings > 0, end - start > 1 else {
-            throw HuaweiAuthError.watchError(String(format: "Entrenamientos (0x%X)", response.resultCode ?? 0))
+            // Without a code, how many came of how many: the log has the lengths but not the values
+            let list = response.tlv?.nested(0x81)
+            let reason = response.resultCode.map { String(format: "0x%X", $0) } ?? "\(list?.all(0x85).count ?? 0) de \(list?.int(0x02) ?? 0)"
+            throw HuaweiAuthError.watchError("Entrenamientos (\(reason))")
         }
         let half = start + (end - start) / 2
         let first = try await workoutList(from: start, to: half, halvings: halvings - 1)
