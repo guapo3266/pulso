@@ -33,10 +33,18 @@ middle() { # picture, result
   sips -c 1600 1000 "$1" --out middle.png > /dev/null 2>&1 && sips -z 160 100 -s format bmp middle.png --out "$2" > /dev/null 2>&1
 }
 
+colors() { od -An -v -tx4 -j 200 "$1" | tr -s ' ' '\n' | sort -u | wc -l; }
+
+# The left edge of every screen of the app is plain; the home screen has its wallpaper there (18 colors at most against
+# 289). Comparing with a picture of the home screen is not enough: a slow Mac draws it bit by bit.
+plain() { # picture
+  sips -c 1600 8 --cropOffset 466 1 "$1" --out edge.png > /dev/null 2>&1 && sips -s format bmp edge.png --out edge.bmp > /dev/null 2>&1 &&
+    [ "$(colors edge.bmp)" -lt 100 ]
+}
+
 # Whether it is the app and has drawn something. Before that there is the home screen, and then one flat color.
 drawn() { # picture
-  middle "$1" middle.bmp || return 1
-  ! cmp -s middle.bmp home.bmp && [ "$(od -An -v -tx4 -j 200 middle.bmp | tr -s ' ' '\n' | sort -u | wc -l)" -gt 8 ]
+  plain "$1" && middle "$1" middle.bmp && [ "$(colors middle.bmp)" -gt 8 ]
 }
 
 # With the ways of writing hours and numbers of a country that speaks it
@@ -75,8 +83,6 @@ for LOOK in $LOOKS; do
   xcrun simctl ui "$DEVICE" content_size $SIZE
   xcrun simctl terminate "$DEVICE" "$ID" > /dev/null 2>&1 || true
   sleep 4
-  picture home.png || { sleep 2; picture home.png; } || true
-  middle home.png home.bmp || true
   for IDIOM in $LANGUAGES; do
     for SCREEN in $SCREENS; do
       case "$LOOK $LARGE " in grande*" $SCREEN "*|claro*|oscuro*) shot "$IDIOM/$SCREEN-$LOOK" "$SCREEN" "$IDIOM" ;; esac
