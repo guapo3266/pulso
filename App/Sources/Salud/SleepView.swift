@@ -33,7 +33,7 @@ struct SleepView: View {
         }
         .frame(maxWidth: .infinity)
         .background(Color.backdrop)
-        .navigationTitle((night?.day ?? today).dayTitle(short: typeSize.isAccessibilitySize))
+        .dayTitle(night?.day ?? today)
         .followsToday($today)
         .onChange(of: today) { chosen = nil }
         .sensoryFeedback(.selection, trigger: chosen)

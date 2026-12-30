@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension Color {
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
@@ -15,6 +16,34 @@ extension View {
 
     // Keeps `today` right when midnight goes by, with the app open or away
     func followsToday(_ today: Binding<Date>) -> some View { modifier(FollowsToday(today: today)) }
+
+    func dayTitle(_ day: Date) -> some View { modifier(DayTitle(day: day)) }
+}
+
+// The day as the large title, with the weekday in short where a whole week of them would not fit
+private struct DayTitle: ViewModifier {
+    let day: Date
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(day.dayTitle(short: typeSize.isAccessibilitySize || !fits))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var fits: Bool {
+        guard let width else { return true }
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let size = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: traits).pointSize
+        let font = UIFont.systemFont(ofSize: size, weight: .bold)
+        return (0..<7).allSatisfy { back in
+            let title = (Calendar.current.date(byAdding: .day, value: -back, to: day) ?? day).dayTitle()
+            // 16 on each side
+            return (title as NSString).size(withAttributes: [.font: font]).width <= width - 32
+        }
+    }
 }
 
 private struct FollowsToday: ViewModifier {

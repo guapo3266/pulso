@@ -244,7 +244,7 @@ extension String {
 }
 
 extension Date {
-    // "Jueves, 24 dic", or "Jue, 24 dic" where that does not fit
+    // "Jueves, 24 dic" or "Jue, 24 dic"
     func dayTitle(short: Bool = false) -> String {
         formatted(.dateTime.weekday(short ? .abbreviated : .wide).day().month(.abbreviated)).firstUppercased
     }

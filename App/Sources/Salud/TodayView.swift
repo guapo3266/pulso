@@ -24,7 +24,7 @@ struct TodayView: View {
         }
         .frame(maxWidth: .infinity)
         .background(Color.backdrop)
-        .navigationTitle(today.dayTitle(short: typeSize.isAccessibilitySize))
+        .dayTitle(today)
         .toolbar { if overview?.isEmpty != true { BandStatus() } }
         .refreshable { await link.syncAndWait() }
         .followsToday($today)
