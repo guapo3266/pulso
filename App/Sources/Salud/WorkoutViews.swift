@@ -207,10 +207,11 @@ private struct WorkoutHeartRate: View {
         .chartYScale(domain: ((beats.map(\.value).min() ?? 60) - 5)...((beats.map(\.value).max() ?? 160) + 5))
         .chartXAxis {
             // Thirds, so that the last one has room for its label too
-            AxisMarks(values: (0..<3).map { workout.interval.start + workout.interval.duration * Double($0) / 3 }) {
+            AxisMarks(values: (0..<3).map { workout.interval.start + workout.interval.duration * Double($0) / 3 }) { third in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color(uiColor: .separator))
-                // Morning or afternoon is said above
-                AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute(), anchor: .topLeading)
+                AxisValueLabel(anchor: .topLeading) {
+                    if let time = third.as(Date.self) { Text(time.bareTime) }
+                }
             }
         }
         .chartYAxis {

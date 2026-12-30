@@ -258,4 +258,12 @@ extension Date {
         default: "\(hour)"
         }
     }
+
+    // Without morning or afternoon, where that is already said
+    var bareTime: String {
+        switch Locale.current.hourCycle {
+        case .oneToTwelve, .zeroToEleven: bareHour + formatted(.verbatim(":\(minute: .twoDigits)", timeZone: .current, calendar: .current))
+        default: formatted(.dateTime.hour().minute())
+        }
+    }
 }
