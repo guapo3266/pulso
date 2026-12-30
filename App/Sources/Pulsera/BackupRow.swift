@@ -40,7 +40,7 @@ struct BackupRow: View {
         .fileExporter(isPresented: $isExporting, document: exported, contentType: exported?.type ?? .json,
                       defaultFilename: "Pulso \(HistoryStore.dayName(Date(), .current))") { result in
             exported = nil
-            if case .success = result { finish() } else { problem = "No se pudo guardar" }
+            if case .success = result { finish() } else { problem = String(localized: "No se pudo guardar") }
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json, .zip]) { result in
             if case .success(let url) = result { restore(url) }
@@ -53,7 +53,7 @@ struct BackupRow: View {
             let backup = try await model.store.backup()
             exported = BackupFile(type: type, data: try await Task.detached { try type == .json ? backup.json : backup.tables }.value)
             isExporting = true
-        } failure: { _ in "No se pudo exportar" }
+        } failure: { _ in String(localized: "No se pudo exportar") }
     }
 
     private func restore(_ url: URL) {
@@ -67,9 +67,9 @@ struct BackupRow: View {
             finish()
         } failure: { error in
             switch error {
-            case Backup.Problem.notABackup, is Data.TooBig: "No es un respaldo de Pulso"
-            case Backup.Problem.fromANewerPulso: "Es de una versión más nueva de Pulso"
-            default: "No se pudo importar"
+            case Backup.Problem.notABackup, is Data.TooBig: String(localized: "No es un respaldo de Pulso")
+            case Backup.Problem.fromANewerPulso: String(localized: "Es de una versión más nueva de Pulso")
+            default: String(localized: "No se pudo importar")
             }
         }
     }

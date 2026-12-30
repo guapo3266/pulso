@@ -176,13 +176,13 @@ extension MetricHistory {
         if let value {
             var result = readout(value, when: when, note: note)
             if metric == .steps, range != .day {
-                result.unit = "al día"
-                result.spoken += " al día"
+                result.unit = String(localized: "al día")
+                result.spoken = String(localized: "\(result.spoken) al día")
             }
             return result
         }
         if let span { return readout(span, when: when, note: note) }
-        return Readout(value: "—", spoken: "Sin datos", when: when)
+        return Readout(value: "—", spoken: String(localized: "Sin datos"), when: when)
     }
 
     func readout(for point: Point) -> Readout {
@@ -212,7 +212,7 @@ extension MetricHistory {
     private func readout(_ span: ClosedRange<Int>, when: String, note: Readout.Note?) -> Readout {
         guard span.lowerBound < span.upperBound else { return readout(span.lowerBound, when: when, note: note) }
         return Readout(value: "\(span.lowerBound)–\(span.upperBound)", unit: metric.unit,
-                       spoken: "de \(span.lowerBound) a \(metric.spoken(span.upperBound))", when: when, note: note)
+                       spoken: String(localized: "de \(span.lowerBound) a \(metric.spoken(span.upperBound))"), when: when, note: note)
     }
 }
 
@@ -221,19 +221,19 @@ extension Metric {
     func unit(for value: Int) -> String {
         guard self == .stress else { return unit }
         return switch value {
-        case ..<30: "relajado"
-        case ..<60: "normal"
-        case ..<80: "medio"
-        default: "alto"
+        case ..<30: String(localized: "relajado")
+        case ..<60: String(localized: "normal")
+        case ..<80: String(localized: "medio")
+        default: String(localized: "alto")
         }
     }
 
     func spoken(_ value: Int) -> String {
         switch self {
-        case .steps: "\(value) pasos"
-        case .heartRate: "\(value) latidos por minuto"
-        case .oxygen: "\(value) por ciento"
-        case .hrv: "\(value) milisegundos"
+        case .steps: String(localized: "\(value) pasos")
+        case .heartRate: String(localized: "\(value) latidos por minuto")
+        case .oxygen: String(localized: "\(value) por ciento")
+        case .hrv: String(localized: "\(value) milisegundos")
         case .stress: "\(value), \(unit(for: value))"
         }
     }

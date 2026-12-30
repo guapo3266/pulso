@@ -23,11 +23,11 @@ extension SleepStage {
 
     var name: String {
         switch self {
-        case .awake: "Despierto"
-        case .rem: "REM"
-        case .light: "Ligero"
-        case .deep: "Profundo"
-        case .nap: "Siesta"
+        case .awake: String(localized: "Despierto")
+        case .rem: String(localized: "REM")
+        case .light: String(localized: "Ligero")
+        case .deep: String(localized: "Profundo")
+        case .nap: String(localized: "Siesta")
         }
     }
 }
@@ -40,11 +40,11 @@ enum Metric: String, CaseIterable, Identifiable, Hashable {
 
     var name: String {
         switch self {
-        case .steps: "Pasos"
-        case .heartRate: "Pulso"
-        case .oxygen: "Oxígeno"
-        case .hrv: "HRV"
-        case .stress: "Estrés"
+        case .steps: String(localized: "Pasos")
+        case .heartRate: String(localized: "Pulso")
+        case .oxygen: String(localized: "Oxígeno")
+        case .hrv: String(localized: "HRV")
+        case .stress: String(localized: "Estrés")
         }
     }
 
@@ -72,9 +72,9 @@ enum Metric: String, CaseIterable, Identifiable, Hashable {
     var unit: String {
         switch self {
         case .steps, .stress: ""
-        case .heartRate: "lpm"
+        case .heartRate: String(localized: "lpm")
         case .oxygen: "%"
-        case .hrv: "ms"
+        case .hrv: String(localized: "ms")
         }
     }
 }

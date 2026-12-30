@@ -128,7 +128,7 @@ final class SyncEngineTests: XCTestCase {
         band.files[1].start = .code(0x186A4)
         let store = HistoryStore(folder: scratchFolder())
         let report = try await sync(band, store)
-        XCTAssertEqual(report.failed, ["Pasos", "Actividad", "Estrés"])
+        XCTAssertEqual(report.failed, [.steps, .activity, .stress])
         let sleep = await store.sleep(in: ever)
         XCTAssertEqual(sleep.count, 1)
         let marks = await store.marks()
@@ -178,7 +178,7 @@ final class SyncEngineTests: XCTestCase {
             band.refused = refused
             let store = HistoryStore(folder: scratchFolder())
             let report = try await sync(band, store)
-            XCTAssertEqual(report.failed, ["Actividad"])
+            XCTAssertEqual(report.failed, [.activity])
             let marks = await store.marks()
             XCTAssertNil(marks.activity)
         }
@@ -203,7 +203,7 @@ final class SyncEngineTests: XCTestCase {
             let band = try await bandWithADay()
             let store = HistoryStore(folder: scratchFolder())
             let report = try await SyncEngine(session: band.session, store: store, capabilities: capabilities).run(now: now)
-            XCTAssertEqual(report.failed, ["Sueño"])
+            XCTAssertEqual(report.failed, [.sleep])
             XCTAssertEqual(band.messages(0x07, 0x0C).count, 0)
             let marks = await store.marks()
             XCTAssertNil(marks.sleep)
@@ -257,7 +257,7 @@ final class SyncEngineTests: XCTestCase {
         let folder = scratchFolder()
         let store = HistoryStore(folder: folder)
         let report = try await sync(band, store)
-        XCTAssertEqual(report.failed, ["Sueño"])
+        XCTAssertEqual(report.failed, [.sleep])
         let marks = await store.marks()
         XCTAssertNil(marks.sleep)
         XCTAssertEqual(contents(folder).filter { $0.key.hasPrefix("crudos/") }.map(\.value), [Data(strange)])
@@ -268,7 +268,7 @@ final class SyncEngineTests: XCTestCase {
         // The band does not hand it out again, and that must not pass for a night that was read
         band.files = []
         let again = try await sync(band, store, at: now.addingTimeInterval(3600))
-        XCTAssertEqual(again.failed, ["Sueño"])
+        XCTAssertEqual(again.failed, [.sleep])
         let later = await store.marks()
         XCTAssertNil(later.sleep)
     }
@@ -291,7 +291,7 @@ final class SyncEngineTests: XCTestCase {
         // A file where the folder should go
         try Data().write(to: folder)
         let report = try await sync(band, HistoryStore(folder: folder))
-        XCTAssertEqual(report.failed, ["Pasos", "Actividad", "Estrés", "Sueño"])
+        XCTAssertEqual(report.failed, [.steps, .activity, .stress, .sleep])
         XCTAssertEqual(band.messages(0x2C, 0x06).count, 0)
     }
 }

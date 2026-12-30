@@ -24,7 +24,7 @@ struct WorkoutCard: View {
             WorkoutsView()
         } label: {
             VStack(alignment: .leading, spacing: 10) {
-                CardTitle(name: workout.sport.name, icon: workout.sport.icon, color: .workout, day: day)
+                CardTitle(name: workout.sport.title, icon: workout.sport.icon, color: .workout, day: day)
                 HStack(alignment: .firstTextBaseline) {
                     Figure(Quantity.duration(minutes: workout.minutes))
                     Spacer(minLength: 8)
@@ -36,7 +36,7 @@ struct WorkoutCard: View {
             .card()
         }
         .buttonStyle(CardButtonStyle())
-        .accessibilityLabel(workout.sport.name)
+        .accessibilityLabel(workout.sport.title)
         .accessibilityValue([workout.minutes.spokenMinutes, workout.distance?.metres, day?.fromToday].compactMap { $0 }.joined(separator: ", "))
     }
 }
@@ -87,7 +87,7 @@ private struct WorkoutRow: View {
                 .frame(width: iconWidth)
             layout {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(workout.sport.name).font(.body.weight(.semibold))
+                    Text(workout.sport.title).font(.body.weight(.semibold))
                     Text(workout.date, format: .dateTime.weekday(.abbreviated).day().hour().minute())
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -139,7 +139,7 @@ struct WorkoutView: View {
             .padding(.bottom, 24)
         }
         .background(Color.backdrop)
-        .navigationTitle(workout.sport.name)
+        .navigationTitle(workout.sport.title)
         .navigationSubtitle(workout.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -154,17 +154,17 @@ struct WorkoutView: View {
 
     private var facts: [Fact] {
         var facts: [Fact] = []
-        if let average = workout.averageHeartRate { facts.append(Fact(id: "Pulso medio", icon: "heart.fill", color: Metric.heartRate.color, value: "\(average)", unit: "lpm")) }
+        if let average = workout.averageHeartRate { facts.append(Fact(id: String(localized: "Pulso medio"), icon: "heart.fill", color: Metric.heartRate.color, value: "\(average)", unit: Metric.heartRate.unit)) }
         if let distance = workout.distance {
             let isShort = distance < 1000
-            facts.append(Fact(id: "Distancia", icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .workout,
-                              value: isShort ? "\(distance)" : (Double(distance) / 1000).formatted(.number.precision(.fractionLength(2))), unit: isShort ? "m" : "km"))
+            facts.append(Fact(id: String(localized: "Distancia"), icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .workout,
+                              value: isShort ? "\(distance)" : (Double(distance) / 1000).formatted(.number.precision(.fractionLength(2))), unit: isShort ? String(localized: "m") : String(localized: "km")))
         }
-        if let pace = workout.pace, pace < 3600, workout.isOnFoot { facts.append(Fact(id: "Ritmo", icon: "speedometer", color: Metric.oxygen.color, value: pace.clock, unit: "/km")) }
-        if let calories = workout.calories { facts.append(Fact(id: "Calorías", icon: "flame.fill", color: Metric.steps.color, value: calories.formatted(), unit: "kcal")) }
+        if let pace = workout.pace, pace < 3600, workout.isOnFoot { facts.append(Fact(id: String(localized: "Ritmo"), icon: "speedometer", color: Metric.oxygen.color, value: pace.clock, unit: String(localized: "/km"))) }
+        if let calories = workout.calories { facts.append(Fact(id: String(localized: "Calorías"), icon: "flame.fill", color: Metric.steps.color, value: calories.formatted(), unit: String(localized: "kcal"))) }
         if let steps = workout.steps {
             let isRope = workout.kind == 21
-            facts.append(Fact(id: isRope ? "Saltos" : "Pasos", icon: isRope ? "figure.jumprope" : "shoeprints.fill", color: Metric.steps.color, value: steps.formatted(), unit: ""))
+            facts.append(Fact(id: isRope ? String(localized: "Saltos") : Metric.steps.name, icon: isRope ? "figure.jumprope" : "shoeprints.fill", color: Metric.steps.color, value: steps.formatted(), unit: ""))
         }
         return facts
     }

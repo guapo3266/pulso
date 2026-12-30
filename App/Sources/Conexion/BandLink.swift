@@ -439,7 +439,7 @@ final class BandLink: NSObject {
             return
         }
         guard let known = known(band) else {
-            state = .failed(.other("iOS no encuentra la pulsera"))
+            state = .failed(.other(String(localized: "iOS no encuentra la pulsera")))
             return
         }
         peripheral = known
@@ -456,7 +456,7 @@ final class BandLink: NSObject {
             try? await Task.sleep(for: .seconds(20))
             guard !Task.isCancelled, let self, self.state == .connecting, !self.hasPaired else { return }
             self.note(.error, "No se encontró la pulsera")
-            self.giveUp(.other("No se encontró la pulsera"))
+            self.giveUp(.other(String(localized: "No se encontró la pulsera")))
         }
     }
 
@@ -561,11 +561,11 @@ final class BandLink: NSObject {
         case HuaweiAuthError.pairingReplaced:
             handle(.rejected, .pairingReplaced)
         case HuaweiSessionError.timeout where state == .pairing(.confirmOnBand), HuaweiAuthError.watchError where state == .pairing(.confirmOnBand):
-            giveUp(.other("No se aceptó en la pulsera"))
+            giveUp(.other(String(localized: "No se aceptó en la pulsera")))
         case HuaweiSessionError.timeout:
-            handle(.silent, .other("La pulsera no respondió"))
+            handle(.silent, .other(String(localized: "La pulsera no respondió")))
         default:
-            handle(.silent, .other("No se pudo emparejar"))
+            handle(.silent, .other(String(localized: "No se pudo emparejar")))
         }
     }
 
@@ -615,7 +615,7 @@ final class BandLink: NSObject {
             peripheral = nil
         } else if stage != .none || !(hasPaired || wasRenewing) {
             // The band left in the middle of the pairing or the setup
-            handle(.hungUp, .other("La pulsera cortó el emparejamiento"))
+            handle(.hungUp, .other(String(localized: "La pulsera cortó el emparejamiento")))
         } else {
             connect(.connectionLost)
         }
@@ -773,9 +773,9 @@ final class BandLink: NSObject {
         let engine = SyncEngine(session: session, store: store, capabilities: capabilities)
         let report = try await engine.run(filesEvery: filesEvery, progress: { [weak self] in self?.syncProgress = $0 },
                                           changed: { [weak self] in self?.onHistoryChange() })
-        syncProblem = report.isComplete ? nil : report.failed.joined(separator: ", ")
+        syncProblem = report.isComplete ? nil : report.failed.map(\.name).formatted(.list(type: .and, width: .narrow))
         isUnfinished = filesEvery > 0
-        note(report.isComplete ? .success : .error, report.isComplete ? "Sincronizada" : "Sincronizada, sin: " + report.failed.joined(separator: ", "))
+        note(report.isComplete ? .success : .error, report.isComplete ? "Sincronizada" : "Sincronizada, sin: " + report.failed.map(\.rawValue).joined(separator: ", "))
         if !report.isEmpty {
             lastSync = Date()
             defaults.set(lastSync, forKey: Key.lastSync)
@@ -944,7 +944,7 @@ extension BandLink: @preconcurrency CBCentralManagerDelegate {
             try? await Task.sleep(for: .seconds(patience))
             guard !Task.isCancelled, let self, self.state == .connecting else { return }
             self.note(.error, "El canal no se abrió")
-            self.handle(.silent, .other("La pulsera no respondió"))
+            self.handle(.silent, .other(String(localized: "La pulsera no respondió")))
         }
     }
 
@@ -972,7 +972,7 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard isCurrent(peripheral) else { return }
         guard let service = peripheral.services?.first(where: { $0.uuid == Self.service }) else {
-            handle(.silent, .other(error == nil ? "No es una pulsera Huawei" : "No se pudo abrir el canal"))
+            handle(.silent, .other(error == nil ? String(localized: "No es una pulsera Huawei") : String(localized: "No se pudo abrir el canal")))
             return
         }
         peripheral.discoverCharacteristics([Self.writeUUID, Self.notifyUUID], for: service)
@@ -983,7 +983,7 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
         writeCharacteristic = service.characteristics?.first { $0.uuid == Self.writeUUID }
         notifyCharacteristic = service.characteristics?.first { $0.uuid == Self.notifyUUID }
         guard writeCharacteristic != nil, let notifyCharacteristic else {
-            handle(.silent, .other(error == nil ? "No es una pulsera Huawei" : "No se pudo abrir el canal"))
+            handle(.silent, .other(error == nil ? String(localized: "No es una pulsera Huawei") : String(localized: "No se pudo abrir el canal")))
             return
         }
         peripheral.setNotifyValue(true, for: notifyCharacteristic)
@@ -993,7 +993,7 @@ extension BandLink: @preconcurrency CBPeripheralDelegate {
         guard isCurrent(peripheral), characteristic.uuid == Self.notifyUUID else { return }
         if let error {
             note(.error, "Canal: \(error.localizedDescription)")
-            handle(.silent, .other("No se pudo abrir el canal"))
+            handle(.silent, .other(String(localized: "No se pudo abrir el canal")))
             return
         }
         guard characteristic.isNotifying else { return }

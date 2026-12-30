@@ -39,18 +39,18 @@ struct BandRecovery: View {
 
     private var phrase: String? {
         switch link.state {
-        case .released: "En Huawei Health"
-        case .bluetoothOff: "Bluetooth está apagado"
-        case .bluetoothDenied: "Pulso no puede usar Bluetooth"
-        case .pairing(.confirmOnBand): "Acepta en la pulsera"
-        case .failed(.pairingReplaced): "La pulsera ya no reconoce este iPhone"
-        case .failed(.removedByBand): "Olvida la pulsera en los ajustes de Bluetooth"
+        case .released: String(localized: "En Huawei Health")
+        case .bluetoothOff: String(localized: "Bluetooth está apagado")
+        case .bluetoothDenied: String(localized: "Pulso no puede usar Bluetooth")
+        case .pairing(.confirmOnBand): String(localized: "Acepta en la pulsera")
+        case .failed(.pairingReplaced): String(localized: "La pulsera ya no reconoce este iPhone")
+        case .failed(.removedByBand): String(localized: "Olvida la pulsera en los ajustes de Bluetooth")
         case .failed(.other(let reason)): reason
         case .noBand, .connecting, .pairing, .ready: nil
         }
     }
 
-    private func main(_ title: String, action: @escaping () -> Void) -> some View {
+    private func main(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).frame(minWidth: 140) }
             .mainAction()
     }

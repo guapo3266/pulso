@@ -94,7 +94,7 @@ private struct AlarmDays: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(days == BandAlarm.everyDay ? "Todos los días" : Weekday.ordered.filter { $0.isIn(days) }.map(\.name).joined(separator: ", "))
+        .accessibilityLabel(days == BandAlarm.everyDay ? String(localized: "Todos los días") : Weekday.ordered.filter { $0.isIn(days) }.map(\.name).joined(separator: ", "))
     }
 }
 
@@ -185,8 +185,12 @@ struct AlarmEditor: View {
 extension BandAlarm {
     static let new = BandAlarm(id: 0, hour: 7, minute: 0)
 
-    // The band gives a name to the ones that have none
-    var hasOwnName: Bool { !name.isEmpty && name != "Alarma" && name != "Alarm" }
+    // The band gives a name to the ones that have none, and so does Pulso: in the language it had then
+    var hasOwnName: Bool { !name.isEmpty && !Self.givenNames.contains(name) }
+
+    private static let givenNames = Set(Bundle.main.localizations.compactMap {
+        Bundle.main.path(forResource: $0, ofType: "lproj").flatMap(Bundle.init(path:))?.localizedString(forKey: "Alarma", value: nil, table: nil)
+    } + ["Alarma", "Alarm"])
 
     // Today at that time, only to show it.
     var time: Date { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date() }

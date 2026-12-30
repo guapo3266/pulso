@@ -140,7 +140,7 @@ struct FaceSheet: View {
             case .photo(let photo):
                 let face = face(photo, layout, at: place)
                 let cover = UIImage(cgImage: face.preview(scale: 2))
-                isInstalled = await faces.install(face.file(title: "Foto"), cover: cover)
+                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), cover: cover)
             case .package(let package):
                 isInstalled = await faces.install(package.face, cover: cover)
             }
@@ -216,9 +216,9 @@ struct PhotoPlace: Equatable {
 extension PhotoFace.Layout {
     var name: String {
         switch self {
-        case .top: "Hora arriba"
-        case .bottom: "Hora abajo"
-        case .tall: "Hora grande"
+        case .top: String(localized: "Hora arriba")
+        case .bottom: String(localized: "Hora abajo")
+        case .tall: String(localized: "Hora grande")
         }
     }
 }

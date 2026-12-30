@@ -62,14 +62,14 @@ private struct BandRowStyle: ButtonStyle {
 }
 
 private struct BandRow<Detail: View>: View {
-    let name: String
+    let name: LocalizedStringKey
     let icon: String
     let color: Color
     let isLink: Bool
     @ViewBuilder let detail: Detail
     @ScaledMetric private var iconWidth: CGFloat = 26
 
-    init(_ name: String, icon: String, color: Color, isLink: Bool, @ViewBuilder detail: () -> Detail) {
+    init(_ name: LocalizedStringKey, icon: String, color: Color, isLink: Bool, @ViewBuilder detail: () -> Detail) {
         self.name = name
         self.icon = icon
         self.color = color

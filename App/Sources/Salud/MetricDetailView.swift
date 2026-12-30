@@ -78,7 +78,7 @@ struct MetricDetailView: View {
         .card()
     }
 
-    private func stepButton(_ icon: String, _ label: String, by direction: Int) -> some View {
+    private func stepButton(_ icon: String, _ label: LocalizedStringKey, by direction: Int) -> some View {
         Button {
             let moved = Calendar.current.date(byAdding: .day, value: direction * range.days, to: lastDay) ?? lastDay
             lastDay = min(moved, today)

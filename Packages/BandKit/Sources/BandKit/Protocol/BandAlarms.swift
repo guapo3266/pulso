@@ -41,7 +41,7 @@ struct BandAlarm: Equatable, Identifiable, Hashable {
             .with(0x04, [isOn ? 1 : 0])
             .with(0x05, [UInt8(hour), UInt8(minute)])
             .with(0x06, [days])
-            .with(0x07, Array((name.isEmpty ? "Alarma" : name).utf8))
+            .with(0x07, Array((name.isEmpty ? String(localized: "Alarma") : name).utf8))
     }
 
     // When it rings next, for the ones that are on

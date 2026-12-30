@@ -1,0 +1,3472 @@
+{
+  "sourceLanguage" : "es",
+  "strings" : {
+    "%@ al día" : {
+      "comment" : "VoiceOver: %@ is e.g. \"8432 steps\". \"8432 steps per day\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ al día"
+          }
+        }
+      }
+    },
+    "%@, de %lld a %lld" : {
+      "comment" : "VoiceOver: \"58 beats per minute, from 49 to 82\", over the night.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, de %lld a %lld"
+          }
+        }
+      }
+    },
+    "%@, habitual de %lld a %lld" : {
+      "comment" : "VoiceOver: \"52 milliseconds, usual range 45 to 70\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, habitual de %lld a %lld"
+          }
+        }
+      }
+    },
+    "%@, mínimo %lld" : {
+      "comment" : "VoiceOver: \"97 percent, lowest 91\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, mínimo %lld"
+          }
+        }
+      }
+    },
+    "%lld de 100" : {
+      "comment" : "VoiceOver: 84 out of 100.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 100"
+          }
+        }
+      }
+    },
+    "%lld latidos por minuto" : {
+      "comment" : "PLURAL. VoiceOver: beats per minute.",
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld latido por minuto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld latidos por minuto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld milisegundos" : {
+      "comment" : "PLURAL. VoiceOver: milliseconds.",
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld milisegundo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld milisegundos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pasos" : {
+      "comment" : "PLURAL. VoiceOver: number of steps.",
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld paso"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pasos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld por ciento" : {
+      "comment" : "VoiceOver: percent. Prefer \"%lld%%\" if the word would need inflection.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld por ciento"
+          }
+        }
+      }
+    },
+    "%lld respiraciones por minuto" : {
+      "comment" : "PLURAL. VoiceOver: breaths per minute.",
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld respiración por minuto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld respiraciones por minuto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/km" : {
+      "comment" : "Unit of running pace: per kilometre. \"5:42 /km\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/km"
+          }
+        }
+      }
+    },
+    "12 h" : {
+      "comment" : "Segment: 12-hour clock.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 h"
+          }
+        }
+      }
+    },
+    "24 h" : {
+      "comment" : "Segment: 24-hour clock.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 h"
+          }
+        }
+      }
+    },
+    "Abrir Ajustes" : {
+      "comment" : "Button: open the iPhone's Settings app.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Acepta en la pulsera" : {
+      "comment" : "Instruction: accept on the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acepta en la pulsera"
+          }
+        }
+      }
+    },
+    "Acondicionamiento" : {
+      "comment" : "Sport: physical training",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acondicionamiento"
+          }
+        }
+      }
+    },
+    "Aeróbic" : {
+      "comment" : "Sport: aerobics",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aeróbic"
+          }
+        }
+      }
+    },
+    "Aguas abiertas" : {
+      "comment" : "Sport: open water swim",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguas abiertas"
+          }
+        }
+      }
+    },
+    "Ajustes" : {
+      "comment" : "Row and screen title: settings (of the band).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
+          }
+        }
+      }
+    },
+    "Alarma" : {
+      "comment" : "Name that the band shows for an alarm without a name: Alarm. One short word.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarma"
+          }
+        }
+      }
+    },
+    "Alarmas" : {
+      "comment" : "Row and screen title: alarms.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarmas"
+          }
+        }
+      }
+    },
+    "Anterior" : {
+      "comment" : "VoiceOver, button: previous period.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anterior"
+          }
+        }
+      }
+    },
+    "Antes hace falta el ID de cuenta" : {
+      "comment" : "VoiceOver hint: the account ID is needed first.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes hace falta el ID de cuenta"
+          }
+        }
+      }
+    },
+    "Apnea" : {
+      "comment" : "Sport: apnea training",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apnea"
+          }
+        }
+      }
+    },
+    "Archivo .hwt" : {
+      "comment" : "Menu item: a .hwt file.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo .hwt"
+          }
+        }
+      }
+    },
+    "Artes marciales" : {
+      "comment" : "Sport: martial arts",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artes marciales"
+          }
+        }
+      }
+    },
+    "Automovilismo" : {
+      "comment" : "Sport: motor auto racing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automovilismo"
+          }
+        }
+      }
+    },
+    "Añadir" : {
+      "comment" : "Button: add.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir"
+          }
+        }
+      }
+    },
+    "Añadir alarma" : {
+      "comment" : "Button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir alarma"
+          }
+        }
+      }
+    },
+    "BMX" : {
+      "comment" : "Sport: bmx",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BMX"
+          }
+        }
+      }
+    },
+    "Baile" : {
+      "comment" : "Sport: dance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baile"
+          }
+        }
+      }
+    },
+    "Baile en grupo" : {
+      "comment" : "Sport: plaza dancing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baile en grupo"
+          }
+        }
+      }
+    },
+    "Baile latino" : {
+      "comment" : "Sport: latin dance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baile latino"
+          }
+        }
+      }
+    },
+    "Baile urbano" : {
+      "comment" : "Sport: street dance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baile urbano"
+          }
+        }
+      }
+    },
+    "Ballet" : {
+      "comment" : "Sport: ballet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ballet"
+          }
+        }
+      }
+    },
+    "Baloncesto" : {
+      "comment" : "Sport: basketball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baloncesto"
+          }
+        }
+      }
+    },
+    "Balonmano" : {
+      "comment" : "Sport: handball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balonmano"
+          }
+        }
+      }
+    },
+    "Balón prisionero" : {
+      "comment" : "Sport: dodgeball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balón prisionero"
+          }
+        }
+      }
+    },
+    "Barra fija" : {
+      "comment" : "Sport: single bar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra fija"
+          }
+        }
+      }
+    },
+    "Barras paralelas" : {
+      "comment" : "Sport: parallel bars",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barras paralelas"
+          }
+        }
+      }
+    },
+    "Batería de la pulsera, %lld por ciento" : {
+      "comment" : "VoiceOver: band battery, 12 percent.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de la pulsera, %lld por ciento"
+          }
+        }
+      }
+    },
+    "Batería, %lld por ciento" : {
+      "comment" : "VoiceOver: battery, 76 percent.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería, %lld por ciento"
+          }
+        }
+      }
+    },
+    "Biatlón" : {
+      "comment" : "Sport: biathlon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biatlón"
+          }
+        }
+      }
+    },
+    "Bicicleta estática" : {
+      "comment" : "Sport: indoor cycle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bicicleta estática"
+          }
+        }
+      }
+    },
+    "Billar" : {
+      "comment" : "Sport: billiard pool",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billar"
+          }
+        }
+      }
+    },
+    "Bluetooth está apagado" : {
+      "comment" : "Status sentence.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth está apagado"
+          }
+        }
+      }
+    },
+    "Bobsleigh" : {
+      "comment" : "Sport: bobsleigh",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bobsleigh"
+          }
+        }
+      }
+    },
+    "Body Combat" : {
+      "comment" : "Sport: body combat",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body Combat"
+          }
+        }
+      }
+    },
+    "Bolos" : {
+      "comment" : "Sport: bowling",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolos"
+          }
+        }
+      }
+    },
+    "Bote dragón" : {
+      "comment" : "Sport: dragon boating",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bote dragón"
+          }
+        }
+      }
+    },
+    "Boxeo" : {
+      "comment" : "Sport: boxing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boxeo"
+          }
+        }
+      }
+    },
+    "Buceo" : {
+      "comment" : "Sport: scuba diving",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buceo"
+          }
+        }
+      }
+    },
+    "Buceo libre" : {
+      "comment" : "Sport: free diving",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buceo libre"
+          }
+        }
+      }
+    },
+    "Buscando la pulsera" : {
+      "comment" : "VoiceOver: looking for the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando la pulsera"
+          }
+        }
+      }
+    },
+    "Bádminton" : {
+      "comment" : "Sport: badminton",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bádminton"
+          }
+        }
+      }
+    },
+    "Béisbol" : {
+      "comment" : "Sport: baseball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Béisbol"
+          }
+        }
+      }
+    },
+    "Calorías" : {
+      "comment" : "VoiceOver: calories.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calorías"
+          }
+        }
+      }
+    },
+    "Caminadora de aire" : {
+      "comment" : "Sport: air walker",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminadora de aire"
+          }
+        }
+      }
+    },
+    "Caminar" : {
+      "comment" : "Sport: walking",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminar"
+          }
+        }
+      }
+    },
+    "Caminar en interior" : {
+      "comment" : "Sport: indoor walk",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminar en interior"
+          }
+        }
+      }
+    },
+    "Cancelar" : {
+      "comment" : "Button: cancel.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Canoa" : {
+      "comment" : "Sport: canoeing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canoa"
+          }
+        }
+      }
+    },
+    "Carátula" : {
+      "comment" : "VoiceOver: a watch face with no name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carátula"
+          }
+        }
+      }
+    },
+    "Carátulas" : {
+      "comment" : "Row and screen title: watch faces.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carátulas"
+          }
+        }
+      }
+    },
+    "Ciclismo" : {
+      "comment" : "Sport: cycling",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciclismo"
+          }
+        }
+      }
+    },
+    "Cinta de correr" : {
+      "comment" : "Sport: indoor run",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinta de correr"
+          }
+        }
+      }
+    },
+    "Clima" : {
+      "comment" : "Row with a switch: weather.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clima"
+          }
+        }
+      }
+    },
+    "Color de la hora" : {
+      "comment" : "VoiceOver: colour of the time.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color de la hora"
+          }
+        }
+      }
+    },
+    "Columpio" : {
+      "comment" : "Sport: swinging",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Columpio"
+          }
+        }
+      }
+    },
+    "Combate" : {
+      "comment" : "Sport: free sparring",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combate"
+          }
+        }
+      }
+    },
+    "Cometa" : {
+      "comment" : "Sport: kite flying",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cometa"
+          }
+        }
+      }
+    },
+    "Con un problema" : {
+      "comment" : "VoiceOver: there is a problem.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con un problema"
+          }
+        }
+      }
+    },
+    "Conectada" : {
+      "comment" : "VoiceOver: the band is connected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectada"
+          }
+        }
+      }
+    },
+    "Conectar" : {
+      "comment" : "Button: connect.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar"
+          }
+        }
+      }
+    },
+    "Copiar" : {
+      "comment" : "Button: copy.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Core" : {
+      "comment" : "Sport: core training",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core"
+          }
+        }
+      }
+    },
+    "Corregir" : {
+      "comment" : "Button: correct it (the account ID).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregir"
+          }
+        }
+      }
+    },
+    "Correr" : {
+      "comment" : "Sport: running",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correr"
+          }
+        }
+      }
+    },
+    "CrossFit" : {
+      "comment" : "Sport: crossfit",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CrossFit"
+          }
+        }
+      }
+    },
+    "Críquet" : {
+      "comment" : "Sport: cricket",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Críquet"
+          }
+        }
+      }
+    },
+    "Curling" : {
+      "comment" : "Sport: curling",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curling"
+          }
+        }
+      }
+    },
+    "D" : {
+      "comment" : "One letter (or one CJK character) in a segmented control: day, as Apple Health does.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D"
+          }
+        }
+      }
+    },
+    "Danza del vientre" : {
+      "comment" : "Sport: belly dance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danza del vientre"
+          }
+        }
+      }
+    },
+    "Dardos" : {
+      "comment" : "Sport: darts",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dardos"
+          }
+        }
+      }
+    },
+    "Desde" : {
+      "comment" : "Chart axis: from.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde"
+          }
+        }
+      }
+    },
+    "Despierto" : {
+      "comment" : "Sleep stage: awake. Very short, narrow column.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Despierto"
+          }
+        }
+      }
+    },
+    "Distancia" : {
+      "comment" : "VoiceOver: distance.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distancia"
+          }
+        }
+      }
+    },
+    "Dormido" : {
+      "comment" : "VoiceOver: time asleep.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dormido"
+          }
+        }
+      }
+    },
+    "Día" : {
+      "comment" : "The period of a chart, spoken; and the name of a chart axis: day.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día"
+          }
+        }
+      }
+    },
+    "Elegido" : {
+      "comment" : "Chart: the selected point.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegido"
+          }
+        }
+      }
+    },
+    "Eliminar" : {
+      "comment" : "Menu item: delete.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        }
+      }
+    },
+    "Eliminar alarma" : {
+      "comment" : "Destructive button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar alarma"
+          }
+        }
+      }
+    },
+    "Eliminar carátula" : {
+      "comment" : "Destructive button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar carátula"
+          }
+        }
+      }
+    },
+    "Elíptica" : {
+      "comment" : "Sport: elliptical trainer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elíptica"
+          }
+        }
+      }
+    },
+    "Emparejar" : {
+      "comment" : "Button: pair.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emparejar"
+          }
+        }
+      }
+    },
+    "Emparejar otra vez" : {
+      "comment" : "Button: pair again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emparejar otra vez"
+          }
+        }
+      }
+    },
+    "En Huawei Health" : {
+      "comment" : "Status: the band has been left to the Huawei Health app. \"In Huawei Health\", \"With Huawei Health\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Huawei Health"
+          }
+        }
+      }
+    },
+    "En curso" : {
+      "comment" : "VoiceOver: in progress.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En curso"
+          }
+        }
+      }
+    },
+    "En vivo" : {
+      "comment" : "Button: measure the heart rate live, now.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En vivo"
+          }
+        }
+      }
+    },
+    "Encender al levantar la muñeca" : {
+      "comment" : "Setting: raise to wake (the screen turns on when the wrist is raised). As short as natural.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encender al levantar la muñeca"
+          }
+        }
+      }
+    },
+    "Entrenamiento" : {
+      "comment" : "Sport: any other one. A workout.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenamiento"
+          }
+        }
+      }
+    },
+    "Entrenamientos" : {
+      "comment" : "Screen title: workouts.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenamientos"
+          }
+        }
+      }
+    },
+    "Equitación" : {
+      "comment" : "Sport: horse riding",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equitación"
+          }
+        }
+      }
+    },
+    "Es de una versión más nueva de Pulso" : {
+      "comment" : "Error: the backup was made with a newer version of Pulso (the app's name).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es de una versión más nueva de Pulso"
+          }
+        }
+      }
+    },
+    "Es para otra pantalla" : {
+      "comment" : "Error: this watch face is for another screen (another model).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es para otra pantalla"
+          }
+        }
+      }
+    },
+    "Escalada" : {
+      "comment" : "Sport: rock climbing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escalada"
+          }
+        }
+      }
+    },
+    "Escaladora" : {
+      "comment" : "Sport: stepper",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaladora"
+          }
+        }
+      }
+    },
+    "Escaleras" : {
+      "comment" : "Sport: stair climbing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaleras"
+          }
+        }
+      }
+    },
+    "Esgrima" : {
+      "comment" : "Sport: fencing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esgrima"
+          }
+        }
+      }
+    },
+    "Esperando en la pulsera" : {
+      "comment" : "VoiceOver: waiting for a tap on the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando en la pulsera"
+          }
+        }
+      }
+    },
+    "Estrés" : {
+      "comment" : "Card title: stress.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrés"
+          }
+        }
+      }
+    },
+    "Exportar tablas" : {
+      "comment" : "Menu item: export tables (CSV).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar tablas"
+          }
+        }
+      }
+    },
+    "Exportar todo" : {
+      "comment" : "Menu item: export everything.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar todo"
+          }
+        }
+      }
+    },
+    "Foto" : {
+      "comment" : "Menu item, and the name of a watch face made with a photo: photo.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Foto con la hora" : {
+      "comment" : "VoiceOver: the photo with the time on it.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto con la hora"
+          }
+        }
+      }
+    },
+    "Frisbee" : {
+      "comment" : "Sport: frisbee",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frisbee"
+          }
+        }
+      }
+    },
+    "Fuerza" : {
+      "comment" : "Sport: strength training",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerza"
+          }
+        }
+      }
+    },
+    "Funcional" : {
+      "comment" : "Sport: functional training",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funcional"
+          }
+        }
+      }
+    },
+    "Fútbol" : {
+      "comment" : "Sport: soccer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fútbol"
+          }
+        }
+      }
+    },
+    "Fútbol playa" : {
+      "comment" : "Sport: beach soccer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fútbol playa"
+          }
+        }
+      }
+    },
+    "Gateball" : {
+      "comment" : "Sport: gateball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gateball"
+          }
+        }
+      }
+    },
+    "Gráfica de %@" : {
+      "comment" : "VoiceOver: chart of (metric name, e.g. \"Steps\"). Avoid needing inflection, e.g. \"Chart: %@\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica de %@"
+          }
+        }
+      }
+    },
+    "Gráfica del pulso" : {
+      "comment" : "VoiceOver: heart rate chart of a workout.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfica del pulso"
+          }
+        }
+      }
+    },
+    "Guardar" : {
+      "comment" : "Button: save.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "HIIT" : {
+      "comment" : "Sport: hiit",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HIIT"
+          }
+        }
+      }
+    },
+    "HRV" : {
+      "comment" : "Card title: heart rate variability. The abbreviation people know in this language, or HRV.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HRV"
+          }
+        }
+      }
+    },
+    "Habitual" : {
+      "comment" : "Beside a range in a small space: the person's usual range. \"Habitual 45-70\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habitual"
+          }
+        }
+      }
+    },
+    "Habitual, máximo" : {
+      "comment" : "Chart axis: usual range, highest.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habitual, máximo"
+          }
+        }
+      }
+    },
+    "Habitual, mínimo" : {
+      "comment" : "Chart axis: usual range, lowest.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habitual, mínimo"
+          }
+        }
+      }
+    },
+    "Habrá que emparejarla otra vez. El historial no se borra." : {
+      "comment" : "Before forgetting the band: it will have to be paired again; the history is not deleted.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habrá que emparejarla otra vez. El historial no se borra."
+          }
+        }
+      }
+    },
+    "Hacer sonar" : {
+      "comment" : "Button: make the band ring, to find it. Short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer sonar"
+          }
+        }
+      }
+    },
+    "Hasta" : {
+      "comment" : "Chart axis: until.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta"
+          }
+        }
+      }
+    },
+    "Hockey" : {
+      "comment" : "Sport: hockey",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hockey"
+          }
+        }
+      }
+    },
+    "Hockey sobre hielo" : {
+      "comment" : "Sport: ice hockey",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hockey sobre hielo"
+          }
+        }
+      }
+    },
+    "Hora" : {
+      "comment" : "Label: time (of day). Row in the band's settings beside a choice of 12 h / 24 h; also a chart axis.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora"
+          }
+        }
+      }
+    },
+    "Hora abajo" : {
+      "comment" : "VoiceOver, a layout: time at the bottom.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora abajo"
+          }
+        }
+      }
+    },
+    "Hora arriba" : {
+      "comment" : "VoiceOver, a layout: time at the top.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora arriba"
+          }
+        }
+      }
+    },
+    "Hora grande" : {
+      "comment" : "VoiceOver, a layout: big time.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora grande"
+          }
+        }
+      }
+    },
+    "Hoy" : {
+      "comment" : "Tab: today's data. Very short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy"
+          }
+        }
+      }
+    },
+    "Hula-hula" : {
+      "comment" : "Sport: hula hoop",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hula-hula"
+          }
+        }
+      }
+    },
+    "ID de cuenta de Huawei" : {
+      "comment" : "Placeholder of a field: HUAWEI account ID (a long number).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID de cuenta de Huawei"
+          }
+        }
+      }
+    },
+    "Importar" : {
+      "comment" : "Menu item: import.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar"
+          }
+        }
+      }
+    },
+    "Instalando, %lld por ciento" : {
+      "comment" : "VoiceOver: installing, 62 percent.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalando, %lld por ciento"
+          }
+        }
+      }
+    },
+    "Instalar" : {
+      "comment" : "Main button: install.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar"
+          }
+        }
+      }
+    },
+    "Jazz" : {
+      "comment" : "Sport: jazz dance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jazz"
+          }
+        }
+      }
+    },
+    "Jianzi" : {
+      "comment" : "Sport: shuttlecock",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jianzi"
+          }
+        }
+      }
+    },
+    "Kendo" : {
+      "comment" : "Sport: kendo",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendo"
+          }
+        }
+      }
+    },
+    "Kilómetro %lld" : {
+      "comment" : "VoiceOver: kilometre 3.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilómetro %lld"
+          }
+        }
+      }
+    },
+    "Kárate" : {
+      "comment" : "Sport: karate",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kárate"
+          }
+        }
+      }
+    },
+    "La pulsera cortó el emparejamiento" : {
+      "comment" : "Error: the band broke off the pairing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera cortó el emparejamiento"
+          }
+        }
+      }
+    },
+    "La pulsera no aceptó el ID de cuenta" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera no aceptó el ID de cuenta"
+          }
+        }
+      }
+    },
+    "La pulsera no guardó el cambio" : {
+      "comment" : "Error: the band did not save the change.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera no guardó el cambio"
+          }
+        }
+      }
+    },
+    "La pulsera no la aceptó (%@)" : {
+      "comment" : "Error: the band did not accept the watch face (error number).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera no la aceptó (%@)"
+          }
+        }
+      }
+    },
+    "La pulsera no lo aceptó" : {
+      "comment" : "Error: the band did not accept the weather.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera no lo aceptó"
+          }
+        }
+      }
+    },
+    "La pulsera no respondió" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera no respondió"
+          }
+        }
+      }
+    },
+    "La pulsera ya no reconoce este iPhone" : {
+      "comment" : "Status sentence.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pulsera ya no reconoce este iPhone"
+          }
+        }
+      }
+    },
+    "Liberada" : {
+      "comment" : "VoiceOver: the band is released.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberada"
+          }
+        }
+      }
+    },
+    "Liberar" : {
+      "comment" : "Button beside Sync. It disconnects the band and leaves it free so that the Huawei Health app can take it: release, disconnect. Short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberar"
+          }
+        }
+      }
+    },
+    "Ligero" : {
+      "comment" : "Sleep stage: light sleep (Apple says \"Core\"; here it is light). Very short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligero"
+          }
+        }
+      }
+    },
+    "Listo" : {
+      "comment" : "Button on the keyboard: done.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Láser" : {
+      "comment" : "Sport: laser tag",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Láser"
+          }
+        }
+      }
+    },
+    "M" : {
+      "comment" : "One letter in the same control: month.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M"
+          }
+        }
+      }
+    },
+    "Medición continua" : {
+      "comment" : "Section title: continuous measurement (of heart rate, oxygen, sleep). ",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medición continua"
+          }
+        }
+      }
+    },
+    "Mes" : {
+      "comment" : "The period of a chart, spoken: month.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes"
+          }
+        }
+      }
+    },
+    "Midiendo" : {
+      "comment" : "VoiceOver: measuring.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midiendo"
+          }
+        }
+      }
+    },
+    "Monopatín" : {
+      "comment" : "Sport: skateboarding",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monopatín"
+          }
+        }
+      }
+    },
+    "Montaña" : {
+      "comment" : "Sport: mountain hike",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaña"
+          }
+        }
+      }
+    },
+    "Moto acuática" : {
+      "comment" : "Sport: water scooter",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moto acuática"
+          }
+        }
+      }
+    },
+    "Máquina de remo" : {
+      "comment" : "Sport: rowing machine",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máquina de remo"
+          }
+        }
+      }
+    },
+    "Máximo" : {
+      "comment" : "Chart axis: highest.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máximo"
+          }
+        }
+      }
+    },
+    "Mínimo" : {
+      "comment" : "Chart axis: lowest.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo"
+          }
+        }
+      }
+    },
+    "Natación" : {
+      "comment" : "Sport: pool swim",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natación"
+          }
+        }
+      }
+    },
+    "No" : {
+      "comment" : "Menu item: no, turn it off.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "No caben más carátulas en la pulsera" : {
+      "comment" : "Error: no more watch faces fit.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No caben más carátulas en la pulsera"
+          }
+        }
+      }
+    },
+    "No es un respaldo de Pulso" : {
+      "comment" : "Error. Pulso is the app's name: keep it.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un respaldo de Pulso"
+          }
+        }
+      }
+    },
+    "No es una carátula" : {
+      "comment" : "Error: it is not a watch face.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es una carátula"
+          }
+        }
+      }
+    },
+    "No es una pulsera Huawei" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es una pulsera Huawei"
+          }
+        }
+      }
+    },
+    "No hay espacio en la pulsera" : {
+      "comment" : "Error: no space left on the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay espacio en la pulsera"
+          }
+        }
+      }
+    },
+    "No se aceptó en la pulsera" : {
+      "comment" : "Error: it was not accepted on the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se aceptó en la pulsera"
+          }
+        }
+      }
+    },
+    "No se encontró la pulsera" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró la pulsera"
+          }
+        }
+      }
+    },
+    "No se pudo abrir el archivo" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir el archivo"
+          }
+        }
+      }
+    },
+    "No se pudo abrir el canal" : {
+      "comment" : "Error: the Bluetooth channel could not be opened.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir el canal"
+          }
+        }
+      }
+    },
+    "No se pudo abrir la foto" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir la foto"
+          }
+        }
+      }
+    },
+    "No se pudo emparejar" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo emparejar"
+          }
+        }
+      }
+    },
+    "No se pudo exportar" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo exportar"
+          }
+        }
+      }
+    },
+    "No se pudo guardar" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar"
+          }
+        }
+      }
+    },
+    "No se pudo importar" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo importar"
+          }
+        }
+      }
+    },
+    "No se pudo instalar" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo instalar"
+          }
+        }
+      }
+    },
+    "No se pudo leer: %@" : {
+      "comment" : "Error: these could not be read from the band. %@ is a list of the five lower-case words below.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer: %@"
+          }
+        }
+      }
+    },
+    "No se pudo medir" : {
+      "comment" : "Error title: could not measure.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo medir"
+          }
+        }
+      }
+    },
+    "No trae imagen" : {
+      "comment" : "Error: the file has no picture inside.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trae imagen"
+          }
+        }
+      }
+    },
+    "Noche" : {
+      "comment" : "Chart axis: night.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noche"
+          }
+        }
+      }
+    },
+    "Nombre" : {
+      "comment" : "Placeholder: name of the alarm.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "Obstáculos" : {
+      "comment" : "Sport: obstacle race",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obstáculos"
+          }
+        }
+      }
+    },
+    "Olvida la pulsera en los ajustes de Bluetooth" : {
+      "comment" : "Instruction: forget the band in the iPhone's Bluetooth settings (\"Forget This Device\").",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvida la pulsera en los ajustes de Bluetooth"
+          }
+        }
+      }
+    },
+    "Olvidar pulsera" : {
+      "comment" : "Destructive button: forget the band (unpair).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar pulsera"
+          }
+        }
+      }
+    },
+    "Olvidar también mi ID" : {
+      "comment" : "Destructive button: forget my account ID too.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar también mi ID"
+          }
+        }
+      }
+    },
+    "Orientación" : {
+      "comment" : "Sport: orienteering",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orientación"
+          }
+        }
+      }
+    },
+    "Oxígeno" : {
+      "comment" : "Card title: blood oxygen, short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oxígeno"
+          }
+        }
+      }
+    },
+    "Paddle surf" : {
+      "comment" : "Sport: stand up paddleboarding",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paddle surf"
+          }
+        }
+      }
+    },
+    "Paracaidismo" : {
+      "comment" : "Sport: parachuting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paracaidismo"
+          }
+        }
+      }
+    },
+    "Parar" : {
+      "comment" : "Button: stop the ringing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        }
+      }
+    },
+    "Parkour" : {
+      "comment" : "Sport: parkour",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkour"
+          }
+        }
+      }
+    },
+    "Pasos" : {
+      "comment" : "Card title: steps walked.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos"
+          }
+        }
+      }
+    },
+    "Patinaje" : {
+      "comment" : "Sport: roller skating",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patinaje"
+          }
+        }
+      }
+    },
+    "Patinaje sobre hielo" : {
+      "comment" : "Sport: ice skating",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patinaje sobre hielo"
+          }
+        }
+      }
+    },
+    "Periodo" : {
+      "comment" : "Hidden label of that control: period.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periodo"
+          }
+        }
+      }
+    },
+    "Pesca" : {
+      "comment" : "Sport: fishing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesca"
+          }
+        }
+      }
+    },
+    "Pilates" : {
+      "comment" : "Sport: pilates",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilates"
+          }
+        }
+      }
+    },
+    "Ping-pong" : {
+      "comment" : "Sport: ping pong",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ping-pong"
+          }
+        }
+      }
+    },
+    "Problema con la pulsera" : {
+      "comment" : "VoiceOver: problem with the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problema con la pulsera"
+          }
+        }
+      }
+    },
+    "Profundo" : {
+      "comment" : "Sleep stage: deep sleep. Very short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundo"
+          }
+        }
+      }
+    },
+    "Prueba de apnea" : {
+      "comment" : "Sport: apnea test",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba de apnea"
+          }
+        }
+      }
+    },
+    "Puenting" : {
+      "comment" : "Sport: bungee jumping",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puenting"
+          }
+        }
+      }
+    },
+    "Pulsera" : {
+      "comment" : "Tab, and the title of the band's screen while its model is unknown. The fitness band. Very short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsera"
+          }
+        }
+      }
+    },
+    "Pulsera desconectada" : {
+      "comment" : "Title: band disconnected.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsera desconectada"
+          }
+        }
+      }
+    },
+    "Pulsera en Huawei Health" : {
+      "comment" : "VoiceOver: the band is with Huawei Health.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsera en Huawei Health"
+          }
+        }
+      }
+    },
+    "Pulso" : {
+      "comment" : "Card title: heart rate (NOT the app's name). As Apple Health calls it, short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso"
+          }
+        }
+      }
+    },
+    "Pulso medio" : {
+      "comment" : "VoiceOver: average heart rate.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso medio"
+          }
+        }
+      }
+    },
+    "Pulso no puede usar Bluetooth" : {
+      "comment" : "Status sentence. Pulso is the app's name here: keep it.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso no puede usar Bluetooth"
+          }
+        }
+      }
+    },
+    "Pulso no puede ver tu ubicación" : {
+      "comment" : "Alert title. Pulso is the app's name: keep it.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso no puede ver tu ubicación"
+          }
+        }
+      }
+    },
+    "Puntuación" : {
+      "comment" : "VoiceOver: the night's score.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntuación"
+          }
+        }
+      }
+    },
+    "Pádel" : {
+      "comment" : "Sport: padel",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pádel"
+          }
+        }
+      }
+    },
+    "REM" : {
+      "comment" : "Sleep stage: REM, as Apple Health calls it in this language.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "REM"
+          }
+        }
+      }
+    },
+    "Rafting" : {
+      "comment" : "Sport: rafting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rafting"
+          }
+        }
+      }
+    },
+    "Registro" : {
+      "comment" : "Screen title: log.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro"
+          }
+        }
+      }
+    },
+    "Registro técnico" : {
+      "comment" : "Row: technical log.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro técnico"
+          }
+        }
+      }
+    },
+    "Reintentar" : {
+      "comment" : "Button: try again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Remo" : {
+      "comment" : "Sport: rowing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remo"
+          }
+        }
+      }
+    },
+    "Reposo" : {
+      "comment" : "Beside a number in a small space: resting heart rate. \"Reposo 58\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reposo"
+          }
+        }
+      }
+    },
+    "Respaldo" : {
+      "comment" : "Row with a menu: backup.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respaldo"
+          }
+        }
+      }
+    },
+    "Respiración" : {
+      "comment" : "Card title: breathing rate during the night, short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respiración"
+          }
+        }
+      }
+    },
+    "Ritmo" : {
+      "comment" : "VoiceOver: running pace.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ritmo"
+          }
+        }
+      }
+    },
+    "Rugby" : {
+      "comment" : "Sport: rugby",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rugby"
+          }
+        }
+      }
+    },
+    "S" : {
+      "comment" : "One letter in the same control: week.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S"
+          }
+        }
+      }
+    },
+    "Saltar la cuerda" : {
+      "comment" : "Sport: jump roping",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar la cuerda"
+          }
+        }
+      }
+    },
+    "Saltos" : {
+      "comment" : "VoiceOver: number of jumps with the rope.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltos"
+          }
+        }
+      }
+    },
+    "Se borrará de la pulsera." : {
+      "comment" : "Before deleting a watch face: it will be deleted from the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se borrará de la pulsera."
+          }
+        }
+      }
+    },
+    "Semana" : {
+      "comment" : "The period of a chart, spoken: week.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semana"
+          }
+        }
+      }
+    },
+    "Senderismo" : {
+      "comment" : "Sport: hiking",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senderismo"
+          }
+        }
+      }
+    },
+    "Sepak takraw" : {
+      "comment" : "Sport: sepak takraw",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sepak takraw"
+          }
+        }
+      }
+    },
+    "Siesta" : {
+      "comment" : "A nap.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siesta"
+          }
+        }
+      }
+    },
+    "Siguiente" : {
+      "comment" : "VoiceOver, button: next period.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        }
+      }
+    },
+    "Sin conexión" : {
+      "comment" : "Error: no internet connection.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        }
+      }
+    },
+    "Sin datos" : {
+      "comment" : "VoiceOver: no data.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin datos"
+          }
+        }
+      }
+    },
+    "Sin elegir" : {
+      "comment" : "VoiceOver: not chosen yet.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin elegir"
+          }
+        }
+      }
+    },
+    "Sin noches" : {
+      "comment" : "Empty screen: no nights recorded yet.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin noches"
+          }
+        }
+      }
+    },
+    "Sin ubicación" : {
+      "comment" : "Error: no location.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin ubicación"
+          }
+        }
+      }
+    },
+    "Sincronizada %@" : {
+      "comment" : "VoiceOver: synced (%@ is \"now\" or \"5 min ago\").",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizada %@"
+          }
+        }
+      }
+    },
+    "Sincronizando" : {
+      "comment" : "VoiceOver: syncing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizando"
+          }
+        }
+      }
+    },
+    "Sincronizando, %lld por ciento" : {
+      "comment" : "VoiceOver: syncing, 40 percent.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizando, %lld por ciento"
+          }
+        }
+      }
+    },
+    "Sincronizar" : {
+      "comment" : "Main button: read the band now: sync.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar"
+          }
+        }
+      }
+    },
+    "Sonando" : {
+      "comment" : "VoiceOver: the band is ringing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonando"
+          }
+        }
+      }
+    },
+    "Spinning" : {
+      "comment" : "Sport: spinning",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spinning"
+          }
+        }
+      }
+    },
+    "Squash" : {
+      "comment" : "Sport: squash",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squash"
+          }
+        }
+      }
+    },
+    "Sueño" : {
+      "comment" : "Tab and card title: sleep.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sueño"
+          }
+        }
+      }
+    },
+    "Surf" : {
+      "comment" : "Sport: surfing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surf"
+          }
+        }
+      }
+    },
+    "Sí" : {
+      "comment" : "Menu item: yes, turn it on.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
+          }
+        }
+      }
+    },
+    "Sóftbol" : {
+      "comment" : "Sport: softball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sóftbol"
+          }
+        }
+      }
+    },
+    "Taekwondo" : {
+      "comment" : "Sport: taekwondo",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taekwondo"
+          }
+        }
+      }
+    },
+    "Taichí" : {
+      "comment" : "Sport: tai chi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taichí"
+          }
+        }
+      }
+    },
+    "Tenis" : {
+      "comment" : "Sport: tennis",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenis"
+          }
+        }
+      }
+    },
+    "Tira y afloja" : {
+      "comment" : "Sport: tug of war",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tira y afloja"
+          }
+        }
+      }
+    },
+    "Tiro con arco" : {
+      "comment" : "Sport: archery",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiro con arco"
+          }
+        }
+      }
+    },
+    "Todos los días" : {
+      "comment" : "VoiceOver: every day.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los días"
+          }
+        }
+      }
+    },
+    "Trail" : {
+      "comment" : "Sport: trail run",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trail"
+          }
+        }
+      }
+    },
+    "Tramo" : {
+      "comment" : "Chart series, only internal: stretch, segment.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tramo"
+          }
+        }
+      }
+    },
+    "Trineo" : {
+      "comment" : "Sport: sledding",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trineo"
+          }
+        }
+      }
+    },
+    "Tu pulsera te busca" : {
+      "comment" : "Alert title: the band is looking for this phone.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu pulsera te busca"
+          }
+        }
+      }
+    },
+    "Un ID que no sea el de tu cuenta puede hacer que la pulsera pida restablecerse." : {
+      "comment" : "Warning before pairing: a wrong ID may make the band ask for a factory reset. Must be exact and clear.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un ID que no sea el de tu cuenta puede hacer que la pulsera pida restablecerse."
+          }
+        }
+      }
+    },
+    "Vaciar" : {
+      "comment" : "Destructive button: empty the log.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaciar"
+          }
+        }
+      }
+    },
+    "Vela" : {
+      "comment" : "Sport: sailing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vela"
+          }
+        }
+      }
+    },
+    "Videojuegos" : {
+      "comment" : "Sport: esports",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videojuegos"
+          }
+        }
+      }
+    },
+    "Vista previa" : {
+      "comment" : "Menu item: choose a picture as the preview of a watch face.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa"
+          }
+        }
+      }
+    },
+    "Voleibol" : {
+      "comment" : "Sport: volleyball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voleibol"
+          }
+        }
+      }
+    },
+    "Válido" : {
+      "comment" : "VoiceOver: the ID is valid.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Válido"
+          }
+        }
+      }
+    },
+    "Vóley playa" : {
+      "comment" : "Sport: beach volleyball",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vóley playa"
+          }
+        }
+      }
+    },
+    "Ya está en la pulsera" : {
+      "comment" : "Error: it is already on the band.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya está en la pulsera"
+          }
+        }
+      }
+    },
+    "Yoga" : {
+      "comment" : "Sport: yoga",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yoga"
+          }
+        }
+      }
+    },
+    "actividad" : {
+      "comment" : "Inside the list above: activity.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "actividad"
+          }
+        }
+      }
+    },
+    "ahora" : {
+      "comment" : "\"now\", as the time of the last sync; lower case where it is natural.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ahora"
+          }
+        }
+      }
+    },
+    "al día" : {
+      "comment" : "Small, after the average number of steps, in place of a unit: per day. \"8432 al día\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "al día"
+          }
+        }
+      }
+    },
+    "alto" : {
+      "comment" : "Same: high stress level.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alto"
+          }
+        }
+      }
+    },
+    "de %lld a %@" : {
+      "comment" : "VoiceOver: from (number) to (e.g. \"82 beats per minute\").",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %lld a %@"
+          }
+        }
+      }
+    },
+    "en reposo, %lld" : {
+      "comment" : "VoiceOver, after the current heart rate: \"at rest, 58\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en reposo, %lld"
+          }
+        }
+      }
+    },
+    "entrenamientos" : {
+      "comment" : "Inside the list above: workouts.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "entrenamientos"
+          }
+        }
+      }
+    },
+    "estrés" : {
+      "comment" : "Inside the list above: stress.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estrés"
+          }
+        }
+      }
+    },
+    "h" : {
+      "comment" : "Unit after a big number: hours, as the Health app shows durations: \"7 h 24 min\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "h"
+          }
+        }
+      }
+    },
+    "iOS no encuentra la pulsera" : {
+      "comment" : "Error.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS no encuentra la pulsera"
+          }
+        }
+      }
+    },
+    "kcal" : {
+      "comment" : "Unit: kilocalories.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal"
+          }
+        }
+      }
+    },
+    "km" : {
+      "comment" : "Unit: kilometres.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km"
+          }
+        }
+      }
+    },
+    "lpm" : {
+      "comment" : "Unit: beats per minute, as Apple Health abbreviates it.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lpm"
+          }
+        }
+      }
+    },
+    "m" : {
+      "comment" : "Unit: metres.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "m"
+          }
+        }
+      }
+    },
+    "medio" : {
+      "comment" : "Same: medium stress level.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "medio"
+          }
+        }
+      }
+    },
+    "min" : {
+      "comment" : "Unit after a big number: minutes, as above.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "min"
+          }
+        }
+      }
+    },
+    "ms" : {
+      "comment" : "Unit: milliseconds.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ms"
+          }
+        }
+      }
+    },
+    "normal" : {
+      "comment" : "Same: normal stress level.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "normal"
+          }
+        }
+      }
+    },
+    "pasos" : {
+      "comment" : "Inside the list above: steps.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pasos"
+          }
+        }
+      }
+    },
+    "relajado" : {
+      "comment" : "Small word after a stress score from 0 to 100, in place of a unit: relaxed. \"24 relajado\". Lower case where the language does so.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "relajado"
+          }
+        }
+      }
+    },
+    "rpm" : {
+      "comment" : "Unit: breaths per minute, short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rpm"
+          }
+        }
+      }
+    },
+    "sueño" : {
+      "comment" : "Inside the list above: sleep.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sueño"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -61,7 +61,7 @@ struct LiveHeartRateView: View {
         .padding(.horizontal, 24)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Pulso")
-        .accessibilityValue(link.heartRate.map(Metric.heartRate.spoken) ?? "Midiendo")
+        .accessibilityValue(link.heartRate.map(Metric.heartRate.spoken) ?? String(localized: "Midiendo"))
         .accessibilityAddTraits(.updatesFrequently)
     }
 

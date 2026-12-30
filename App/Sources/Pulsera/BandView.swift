@@ -5,7 +5,7 @@ struct BandView: View {
     @Environment(BandControls.self) private var controls
     @State private var isForgetting = false
 
-    private var name: String { link.info?.title ?? "Pulsera" }
+    private var name: String { link.info?.title ?? String(localized: "Pulsera") }
     private var isReady: Bool { link.state == .ready }
 
     var body: some View {
@@ -130,7 +130,7 @@ struct BandProblem: View {
                 Button("Corregir", role: .destructive) { link.chooseAgain() }
             }
         } else if let problem = link.syncProblem {
-            Label("No se pudo leer: \(problem.lowercased())", systemImage: "exclamationmark.triangle.fill")
+            Label("No se pudo leer: \(problem)", systemImage: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor)
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
@@ -142,7 +142,7 @@ private struct LastSync: View {
     let date: Date
 
     private var ago: String {
-        Date().timeIntervalSince(date) < 60 ? "ahora" : date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+        Date().timeIntervalSince(date) < 60 ? String(localized: "ahora") : date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
     }
 
     var body: some View {

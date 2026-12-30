@@ -32,10 +32,10 @@ enum FileUpload {
 
         var description: String {
             switch self {
-            case .tooMany: "No caben más carátulas en la pulsera"
-            case .alreadyThere: "Ya está en la pulsera"
-            case .noSpace: "No hay espacio en la pulsera"
-            case .refused(let code): String(format: "La pulsera no la aceptó (%d)", code)
+            case .tooMany: String(localized: "No caben más carátulas en la pulsera")
+            case .alreadyThere: String(localized: "Ya está en la pulsera")
+            case .noSpace: String(localized: "No hay espacio en la pulsera")
+            case .refused(let code): String(localized: "La pulsera no la aceptó (\(String(code)))")
             }
         }
     }

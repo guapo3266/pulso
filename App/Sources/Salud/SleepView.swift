@@ -140,7 +140,7 @@ private struct NightStrip: View {
         .buttonStyle(.plain)
         .disabled(night.sessions.isEmpty)
         .accessibilityLabel(night.day.dayTitle())
-        .accessibilityValue(night.sessions.isEmpty ? "Sin datos" : night.asleepMinutes.spokenMinutes)
+        .accessibilityValue(night.sessions.isEmpty ? String(localized: "Sin datos") : night.asleepMinutes.spokenMinutes)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
@@ -204,7 +204,7 @@ private struct NightFigure: Identifiable {
     let color: Color
     let value: Int
     let unit: String
-    let spokenUnit: String
+    let spokenValue: String
     var extra: Extra?
 
     var id: String { name }
@@ -212,32 +212,33 @@ private struct NightFigure: Identifiable {
     static func all(of night: SleepSession) -> [NightFigure] {
         var figures: [NightFigure] = []
         if let hrv = night.hrv {
-            figures.append(NightFigure(name: "HRV", icon: Metric.hrv.icon, color: Metric.hrv.color, value: hrv, unit: "ms", spokenUnit: "milisegundos",
+            figures.append(NightFigure(name: Metric.hrv.name, icon: Metric.hrv.icon, color: Metric.hrv.color, value: hrv, unit: Metric.hrv.unit, spokenValue: Metric.hrv.spoken(hrv),
                                        extra: night.hrvBaseline.map { .usual($0) }))
         }
         if let heartRate = night.heartRate {
             var extra: Extra?
             if let low = night.lowestHeartRate, let high = night.highestHeartRate, low < high { extra = .span(low...high) }
-            figures.append(NightFigure(name: "Pulso", icon: Metric.heartRate.icon, color: Metric.heartRate.color, value: heartRate, unit: "lpm",
-                                       spokenUnit: "latidos por minuto", extra: extra))
+            figures.append(NightFigure(name: Metric.heartRate.name, icon: Metric.heartRate.icon, color: Metric.heartRate.color, value: heartRate, unit: Metric.heartRate.unit,
+                                       spokenValue: Metric.heartRate.spoken(heartRate), extra: extra))
         }
         if let oxygen = night.spo2 {
-            figures.append(NightFigure(name: "Oxígeno", icon: Metric.oxygen.icon, color: Metric.oxygen.color, value: oxygen, unit: "%", spokenUnit: "por ciento",
+            figures.append(NightFigure(name: Metric.oxygen.name, icon: Metric.oxygen.icon, color: Metric.oxygen.color, value: oxygen, unit: Metric.oxygen.unit,
+                                       spokenValue: Metric.oxygen.spoken(oxygen),
                                        extra: night.lowestSpO2.map { .lowest($0) }))
         }
         if let breathing = night.breathing {
-            figures.append(NightFigure(name: "Respiración", icon: "wind", color: .breathing, value: breathing, unit: "rpm", spokenUnit: "respiraciones por minuto"))
+            figures.append(NightFigure(name: String(localized: "Respiración"), icon: "wind", color: .breathing, value: breathing, unit: String(localized: "rpm"),
+                                       spokenValue: String(localized: "\(breathing) respiraciones por minuto")))
         }
         return figures
     }
 
     var spoken: String {
-        let value = "\(value) \(spokenUnit)"
-        return switch extra {
-        case .usual(let range): "\(value), habitual de \(range.lowerBound) a \(range.upperBound)"
-        case .span(let range): "\(value), de \(range.lowerBound) a \(range.upperBound)"
-        case .lowest(let lowest): "\(value), mínimo \(lowest)"
-        case nil: value
+        switch extra {
+        case .usual(let range): String(localized: "\(spokenValue), habitual de \(range.lowerBound) a \(range.upperBound)")
+        case .span(let range): String(localized: "\(spokenValue), de \(range.lowerBound) a \(range.upperBound)")
+        case .lowest(let lowest): String(localized: "\(spokenValue), mínimo \(lowest)")
+        case nil: spokenValue
         }
     }
 }
@@ -314,7 +315,7 @@ private struct NapCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // The other half of a broken night is not a nap
-            CardTitle(name: nap.isNap ? "Siesta" : "Sueño", icon: nap.isNap ? "powersleep" : "bed.double.fill", color: .sleep)
+            CardTitle(name: nap.isNap ? SleepStage.nap.name : String(localized: "Sueño"), icon: nap.isNap ? "powersleep" : "bed.double.fill", color: .sleep)
             HStack(alignment: .firstTextBaseline) {
                 Figure(Quantity.duration(minutes: nap.asleepMinutes))
                 Spacer(minLength: 8)

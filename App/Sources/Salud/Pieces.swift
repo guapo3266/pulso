@@ -77,7 +77,8 @@ struct Quantity: Equatable {
     var unit = ""
 
     static func duration(minutes: Int) -> [Quantity] {
-        let hours = Quantity(value: "\(minutes / 60)", unit: "h"), rest = Quantity(value: "\(minutes % 60)", unit: "min")
+        let hours = Quantity(value: "\(minutes / 60)", unit: String(localized: "h"))
+        let rest = Quantity(value: "\(minutes % 60)", unit: String(localized: "min"))
         if minutes < 60 { return [rest] }
         return minutes % 60 == 0 ? [hours] : [hours, rest]
     }

@@ -32,7 +32,7 @@ struct Demo {
         case "pulsera-liberada": BandLink(store: store, demo: .released)
         case "emparejar": BandLink(store: store, demo: .noBand) { $0.demoFound(bands, account: nil) }
         case "emparejar-cuenta": BandLink(store: store, demo: .noBand) { $0.demoFound(bands, account: "12345678901234567") }
-        case "emparejar-fallo": BandLink(store: store, demo: .failed(.other("La pulsera no respondió"))) {
+        case "emparejar-fallo": BandLink(store: store, demo: .failed(.other(String(localized: "La pulsera no respondió")))) {
             $0.demoFirstTime()
             $0.demoLog([(.info, "Conectada"), (.error, "La pulsera no respondió")])
         }
@@ -60,7 +60,7 @@ struct Demo {
             (BandFace(id: "20000000\(i)", version: "1.0.0", type: i == 0 ? 5 : 4),
              UIImage(cgImage: PhotoFace(photo: Self.photo, area: CGRect(x: 100 + i * 120, y: 0, width: 474, height: 900), layout: layout).preview(scale: 2)))
         }
-        model.controls.faces.demo(drawn.map(\.0) + [BandFace(id: "1001", version: "1.0.0", type: 2, name: "Clásica"), BandFace(id: "1002", version: "1.0.0", type: 2)],
+        model.controls.faces.demo(drawn.map(\.0) + [BandFace(id: "1001", version: "1.0.0", type: 2, name: "Aurora"), BandFace(id: "1002", version: "1.0.0", type: 2)],
                                   covers: Dictionary(uniqueKeysWithValues: drawn.map { ($0.0.id, $0.1) }))
         if name == "caratula-instalando" { model.controls.faces.demoProgress(0.62) }
     }
@@ -90,9 +90,9 @@ struct Demo {
     }()
 
     private static let alarms = [
-        BandAlarm(id: 1, hour: 6, minute: 45, days: 0x1F, name: "Escuela"),
+        BandAlarm(id: 1, hour: 6, minute: 45, days: 0x1F, name: Sport.all[6]!.title),
         BandAlarm(id: 2, isOn: false, hour: 9, minute: 30, days: 0x60),
-        BandAlarm(id: 3, hour: 22, minute: 15, name: "Pastilla"),
+        BandAlarm(id: 3, hour: 22, minute: 15, name: Sport.all[137]!.title),
     ]
 
     private static let forecast = Forecast(place: "Oaxaca", time: Int(Date().timeIntervalSince1970), sky: .cloudy, temperature: 19, wind: 8, windDirection: 90,

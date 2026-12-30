@@ -12,9 +12,25 @@ struct SyncEngine {
     // A band keeps about a week; what is older comes back empty
     static let firstReading: TimeInterval = 14 * 86400
 
+    // As the technical log calls them
+    enum Part: String {
+        case steps = "Pasos", activity = "Actividad", stress = "Estrés", sleep = "Sueño", workouts = "Entrenamientos"
+
+        // Inside a sentence
+        var name: String {
+            switch self {
+            case .steps: String(localized: "pasos")
+            case .activity: String(localized: "actividad")
+            case .stress: String(localized: "estrés")
+            case .sleep: String(localized: "sueño")
+            case .workouts: String(localized: "entrenamientos")
+            }
+        }
+    }
+
     struct Report: Equatable {
         var parts = 0
-        var failed: [String] = []
+        var failed: [Part] = []
         // Of the failed ones, those the band did not answer at all
         var unanswered = 0
         var isComplete: Bool { failed.isEmpty }
@@ -44,7 +60,7 @@ struct SyncEngine {
         let time = totalsTime + activityTime + (readsStress ? stressTime : 0) + (readsSleep ? sleepTime : 0) + (readsWorkouts ? workoutsTime : 0)
         var done = 0.0
 
-        func part(_ name: String, takes seconds: Double, _ work: () async throws -> Void) async throws {
+        func part(_ part: Part, takes seconds: Double, _ work: () async throws -> Void) async throws {
             report.parts += 1
             do {
                 try await work()
@@ -54,17 +70,17 @@ struct SyncEngine {
                 throw HuaweiSessionError.disconnected
             } catch {
                 if case HuaweiSessionError.timeout = error { report.unanswered += 1 }
-                session.log(.error, "\(name): \(error)")
-                report.failed.append(name)
+                session.log(.error, "\(part.rawValue): \(error)")
+                report.failed.append(part)
             }
             done += seconds
             progress(min(1, done / time))
         }
 
-        try await part("Pasos", takes: totalsTime) {
+        try await part(.steps, takes: totalsTime) {
             try await store.set(try await session.dayTotals(), at: now)
         }
-        try await part("Actividad", takes: activityTime) {
+        try await part(.activity, takes: activityTime) {
             var isEmpty = true
             try await session.samples(from: lastMinutes, to: now, progress: { progress(min(1, (done + activityTime * $0) / time)) }) {
                 try await store.add($0)
@@ -76,7 +92,7 @@ struct SyncEngine {
             try await store.set(marks)
         }
         if readsStress {
-            try await part("Estrés", takes: stressTime) {
+            try await part(.stress, takes: stressTime) {
                 guard try await file(.stress, since: since(marks.stress, now: now, overlap: 6 * 3600), now: now, read: { bytes in
                     let readings = StressFile.parse(bytes)
                     try await store.add(readings)
@@ -87,7 +103,7 @@ struct SyncEngine {
             }
         }
         if readsSleep {
-            try await part("Sueño", takes: sleepTime) {
+            try await part(.sleep, takes: sleepTime) {
                 // Taken for a band without sequence_data it would be asked for the old records, and the nights it has
                 // would count as read
                 guard let capabilities, !(capabilities.supports(0x01, 0x37) && capabilities.expanded.isEmpty) else {
@@ -108,7 +124,7 @@ struct SyncEngine {
             }
         }
         if readsWorkouts {
-            try await part("Entrenamientos", takes: workoutsTime) {
+            try await part(.workouts, takes: workoutsTime) {
                 try await session.workouts(from: await store.workoutsStart(at: now), to: now, isKnown: { await store.has($0, at: now) },
                                            each: { try await store.add([$0]) })
             }

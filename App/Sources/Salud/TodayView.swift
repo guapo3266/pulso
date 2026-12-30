@@ -133,7 +133,7 @@ private struct SleepCard: View {
             SleepView()
         } label: {
             VStack(alignment: .leading, spacing: 10) {
-                CardTitle(name: "Sueño", icon: "bed.double.fill", color: .sleep, day: day)
+                CardTitle(name: String(localized: "Sueño"), icon: "bed.double.fill", color: .sleep, day: day)
                 Figure(Quantity.duration(minutes: night.asleepMinutes))
                 Hypnogram(night, thickness: 0.8)
                     .frame(height: 52)
@@ -172,7 +172,7 @@ private struct MetricCard: View {
         }
         .buttonStyle(CardButtonStyle())
         .accessibilityLabel(metric.name)
-        .accessibilityValue([metric.spoken(latest), history.resting.map { "en reposo, \($0)" }, day?.fromToday].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([metric.spoken(latest), history.resting.map { String(localized: "en reposo, \($0)") }, day?.fromToday].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -185,12 +185,12 @@ private struct BandStatus: ToolbarContent {
     private var icon: (name: String, label: String)? {
         switch link.state {
         case .ready:
-            if link.syncProblem != nil || link.accountRejected { return ("exclamationmark.applewatch", "Problema con la pulsera") }
+            if link.syncProblem != nil || link.accountRejected { return ("exclamationmark.applewatch", String(localized: "Problema con la pulsera")) }
             guard let battery = link.battery, battery <= 15 else { return nil }
-            return ("battery.25percent", "Batería de la pulsera, \(battery) por ciento")
-        case .released: return ("applewatch.slash", "Pulsera en Huawei Health")
-        case .failed: return ("exclamationmark.applewatch", "Problema con la pulsera")
-        default: return ("applewatch.slash", "Pulsera desconectada")
+            return ("battery.25percent", String(localized: "Batería de la pulsera, \(battery) por ciento"))
+        case .released: return ("applewatch.slash", String(localized: "Pulsera en Huawei Health"))
+        case .failed: return ("exclamationmark.applewatch", String(localized: "Problema con la pulsera"))
+        default: return ("applewatch.slash", String(localized: "Pulsera desconectada"))
         }
     }
 

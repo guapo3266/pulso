@@ -48,7 +48,7 @@ struct FacesView: View {
             guard let picked = photo else { return }
             photo = nil
             Task { [pictured] in
-                if let data = try? await picked.loadTransferable(type: Data.self) { faces.open(photo: data, for: pictured) } else { faces.problem = "No se pudo abrir la foto" }
+                if let data = try? await picked.loadTransferable(type: Data.self) { faces.open(photo: data, for: pictured) } else { faces.problem = String(localized: "No se pudo abrir la foto") }
             }
         }
         .confirmationDialog("Se borrará de la pulsera.", isPresented: Binding { deleted != nil } set: { if !$0 { deleted = nil } }, titleVisibility: .visible, presenting: deleted) { face in
@@ -84,7 +84,7 @@ struct FacesView: View {
             }
         }
         .buttonStyle(CardButtonStyle())
-        .accessibilityLabel(face.name.isEmpty ? "Carátula" : face.name)
+        .accessibilityLabel(face.name.isEmpty ? String(localized: "Carátula") : face.name)
         .accessibilityAddTraits(face.isCurrent ? .isSelected : [])
         .contextMenu {
             Menu("Vista previa", systemImage: "photo") { sources(for: face) }

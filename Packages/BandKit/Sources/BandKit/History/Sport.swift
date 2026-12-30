@@ -2,6 +2,7 @@ import Foundation
 
 // What Huawei's numbers for workouts stand for (Gadgetbridge, HuaweiWorkoutGbParser.HuaweiActivityType), with a symbol for each
 struct Sport: Equatable {
+    // In Spanish always: it goes to the tables of the backup, and is the key of its translations
     var name: String
     var symbol: String
 
@@ -9,6 +10,8 @@ struct Sport: Equatable {
         self.name = name
         self.symbol = "figure." + symbol
     }
+
+    var title: String { Bundle.main.localizedString(forKey: name, value: nil, table: nil) }
 
     static let other = Sport("Entrenamiento", "mixed.cardio")
 

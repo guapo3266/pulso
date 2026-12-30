@@ -17,10 +17,15 @@ targets:
       - path: Packages/BandKit/Sources/BandKit
         group: BandKit
       - App/Resources/Assets.xcassets
+      # Every text in every language, by its Spanish one
+      - App/Resources/Localizable.xcstrings
+      - App/Resources/InfoPlist.xcstrings
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Pulso
+        # What a phone in a language that is not here gets
+        CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSBluetoothAlwaysUsageDescription: Para leer tu pulsera.
@@ -54,6 +59,8 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Leaves the texts of each file next to its object, for Tools/idiomas.py
+        SWIFT_EMIT_LOC_STRINGS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
 schemes:

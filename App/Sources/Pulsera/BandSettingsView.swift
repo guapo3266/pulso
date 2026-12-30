@@ -71,11 +71,11 @@ struct BandSettingsView: View {
 private extension BandSetting {
     var name: String {
         switch self {
-        case .liftToWake: "Encender al levantar la muñeca"
-        case .clock24: "Hora"
-        case .heartRate: "Pulso"
-        case .oxygen: "Oxígeno"
-        case .sleep: "Sueño"
+        case .liftToWake: String(localized: "Encender al levantar la muñeca")
+        case .clock24: String(localized: "Hora")
+        case .heartRate: Metric.heartRate.name
+        case .oxygen: Metric.oxygen.name
+        case .sleep: String(localized: "Sueño")
         }
     }
 

@@ -111,14 +111,14 @@ struct BandDrawing: View {
 
     private var spoken: String {
         switch face {
-        case .battery(let level?): "Batería, \(level) por ciento"
-        case .battery(nil): "Conectada"
-        case .searching: "Buscando la pulsera"
-        case .progress(let fraction): fraction.map { "Sincronizando, \(Int($0 * 100)) por ciento" } ?? "En curso"
-        case .confirm: "Esperando en la pulsera"
-        case .away: "Liberada"
-        case .ringing: "Sonando"
-        case .problem: "Con un problema"
+        case .battery(let level?): String(localized: "Batería, \(level) por ciento")
+        case .battery(nil): String(localized: "Conectada")
+        case .searching: String(localized: "Buscando la pulsera")
+        case .progress(let fraction): fraction.map { String(localized: "Sincronizando, \(Int($0 * 100)) por ciento") } ?? String(localized: "En curso")
+        case .confirm: String(localized: "Esperando en la pulsera")
+        case .away: String(localized: "Liberada")
+        case .ringing: String(localized: "Sonando")
+        case .problem: String(localized: "Con un problema")
         }
     }
 }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Screenshots of the app with made-up data (-demo): every screen in light (claro) and dark (oscuro), the main ones with
-# large text (grande). Without the last word, all three.
+# large text (grande). Without the last word, all three. In Spanish, or in the languages of IDIOMAS: a folder for each.
 #   sh Tools/capturas.sh Pulso.app output-folder [claro|oscuro|grande]
 set -e
 APP="$1"
@@ -37,10 +37,18 @@ drawn() { # picture
   ! cmp -s middle.bmp home.bmp && [ "$(od -An -v -tx4 -j 200 middle.bmp | tr -s ' ' '\n' | sort -u | wc -l)" -gt 8 ]
 }
 
+# With the ways of writing hours and numbers of a country that speaks it
+region() { # language
+  case $1 in
+    en) echo en_US ;; pt-BR) echo pt_BR ;; zh-Hans) echo zh_CN ;; ja) echo ja_JP ;; ko) echo ko_KR ;;
+    *) echo "$1_$(echo "$1" | tr a-z A-Z)" ;;
+  esac
+}
+
 # A slow Mac can take many seconds to open the app, so no fixed wait is long enough
 BLANK=""
-shot() { # name, screen
-  xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "(es)" -AppleLocale es_ES > /dev/null
+shot() { # name, screen, language
+  xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -demo -pantalla "$2" -AppleLanguages "($3)" -AppleLocale "$(region "$3")" > /dev/null
   # Good twice in a row: the first may still be the screen of before, and things move on their way in
   TRY=0
   GOOD=0
@@ -56,6 +64,8 @@ shot() { # name, screen
 # PANTALLAS: only these, to look at a change
 SCREENS="${PANTALLAS:-hoy hoy-abajo sueno sueno-abajo pulsera pulsera-abajo pulsera-sonando pulsera-leyendo pulsera-liberada ajustes ajustes-nuevos alarmas alarmas-vacia alarma caratulas caratula-foto caratula-instalando caratula-vista entrenamientos entrenamiento emparejar emparejar-cuenta emparejar-fallo registro pasos pasos-mes pulso pulso-semana en-vivo oxigeno hrv estres vacio error}"
 LARGE="hoy sueno pulsera pulsera-abajo ajustes alarmas alarma caratulas caratula-foto entrenamientos entrenamiento pasos emparejar-cuenta en-vivo"
+LANGUAGES="${IDIOMAS:-es}"
+for IDIOM in $LANGUAGES; do mkdir -p "$OUT/$IDIOM"; done
 for LOOK in $LOOKS; do
   case $LOOK in oscuro) MODE=dark ;; *) MODE=light ;; esac
   case $LOOK in grande) SIZE=accessibility-large ;; *) SIZE=large ;; esac
@@ -65,9 +75,11 @@ for LOOK in $LOOKS; do
   sleep 4
   picture home.png || { sleep 2; picture home.png; } || true
   middle home.png home.bmp || true
-  for SCREEN in $SCREENS; do
-    case "$LOOK $LARGE " in grande*" $SCREEN "*|claro*|oscuro*) shot "$SCREEN-$LOOK" "$SCREEN" ;; esac
+  for IDIOM in $LANGUAGES; do
+    for SCREEN in $SCREENS; do
+      case "$LOOK $LARGE " in grande*" $SCREEN "*|claro*|oscuro*) shot "$IDIOM/$SCREEN-$LOOK" "$SCREEN" "$IDIOM" ;; esac
+    done
   done
 done
-ls "$OUT" | wc -l
+find "$OUT" -name "*.png" | wc -l
 if [ -n "$BLANK" ]; then echo "::error::En blanco:$BLANK"; exit 1; fi

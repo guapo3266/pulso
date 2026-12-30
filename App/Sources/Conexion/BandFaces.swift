@@ -76,7 +76,7 @@ final class BandFaces {
 
     private func change(_ work: @escaping (HuaweiSession) async throws -> Void) {
         Task {
-            do { try await link.perform(work) } catch { problem = "La pulsera no guardó el cambio" }
+            do { try await link.perform(work) } catch { problem = String(localized: "La pulsera no guardó el cambio") }
             await load()
         }
     }
@@ -100,7 +100,7 @@ final class BandFaces {
             problem = "\(error)"
             return false
         } catch {
-            problem = "No se pudo instalar"
+            problem = String(localized: "No se pudo instalar")
             return false
         }
         // Afterwards, and not before the sheet closes: it has it already
@@ -130,16 +130,16 @@ final class BandFaces {
                 }.value
                 guard progress == nil else { return }
                 if let face {
-                    if let cover = Self.cover(package) { keep(cover, for: face.id) } else { problem = "No trae imagen" }
+                    if let cover = Self.cover(package) { keep(cover, for: face.id) } else { problem = String(localized: "No trae imagen") }
                 } else {
                     draft = Draft(content: .package(package))
                 }
             } catch FacePackage.Problem.forAnotherScreen {
-                problem = "Es para otra pantalla"
+                problem = String(localized: "Es para otra pantalla")
             } catch is FacePackage.Problem, is Data.TooBig {
-                problem = "No es una carátula"
+                problem = String(localized: "No es una carátula")
             } catch {
-                problem = "No se pudo abrir el archivo"
+                problem = String(localized: "No se pudo abrir el archivo")
             }
         }
     }
@@ -147,7 +147,7 @@ final class BandFaces {
     func open(photo data: Data, for face: BandFace? = nil) {
         // Of a screenshot with many faces only a small part is used
         guard let image = Self.picture(data, largest: face == nil ? 1800 : 3000) else {
-            problem = "No se pudo abrir la foto"
+            problem = String(localized: "No se pudo abrir la foto")
             return
         }
         draft = Draft(content: .photo(image), pictured: face)

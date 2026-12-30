@@ -111,7 +111,7 @@ final class WeatherFeed {
             link.note(.info, "Clima: pronóstico leído")
         } catch {
             guard !Task.isCancelled else { return }
-            problem = "Sin conexión"
+            problem = String(localized: "Sin conexión")
             // Without the error itself: it holds the address, and so the place
             link.note(.error, "Clima: sin respuesta de Open-Meteo")
             return
@@ -122,7 +122,7 @@ final class WeatherFeed {
         }
         guard !Task.isCancelled else { return }
         if sent != nil { sentAt = Date() }
-        problem = sent == nil && link.state == .ready ? "La pulsera no lo aceptó" : nil
+        problem = sent == nil && link.state == .ready ? String(localized: "La pulsera no lo aceptó") : nil
     }
 
     // With the app out of sight iOS does not tell where it is: the last place goes on being good
@@ -138,7 +138,7 @@ final class WeatherFeed {
             return
         }
         guard let coordinate = location?.coordinate else {
-            if place == nil { problem = "Sin ubicación" }
+            if place == nil { problem = String(localized: "Sin ubicación") }
             return
         }
         if let place, place.isAt(coordinate), !place.name.isEmpty { return }
