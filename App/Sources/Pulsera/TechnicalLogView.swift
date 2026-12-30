@@ -54,7 +54,9 @@ private struct LogLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(entry.time, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
+            // Of 24 hours in every country, as when it is copied
+            Text(entry.time, format: .verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
+                                               timeZone: .current, calendar: .current))
                 .foregroundStyle(.secondary)
                 .fixedSize()
             Text(entry.text)

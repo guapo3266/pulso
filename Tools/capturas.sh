@@ -9,14 +9,16 @@ LOOKS="${3:-claro oscuro grande}"
 ID=io.github.guapo3266.pulso
 mkdir -p "$OUT"
 
-# 390 x 844 points, the iPhone 12's screen, with the iOS the app needs: a Mac may have older ones too
-xcrun simctl list devices available | sed -n '/^-- iOS 2[6-9]/,/^-- [^i]/p' > devices.txt
-DEVICE=$(grep -E "iPhone (16e|17e|14|13) \(" devices.txt | head -n 1 | grep -oE "[0-9A-F-]{36}" || true)
-if [ -z "$DEVICE" ]; then DEVICE=$(grep "iPhone" devices.txt | head -n 1 | grep -oE "[0-9A-F-]{36}" || true); fi
+# An iPhone 12, with the iOS the app needs: a Mac may have older ones too. The newer models announce Apple Intelligence
+# on top of whatever is on the screen.
+RUNTIME=$(xcrun simctl list runtimes available | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS-2[6-9][0-9-]*" | tail -n 1)
+DEVICE=$(xcrun simctl create Capturas com.apple.CoreSimulator.SimDeviceType.iPhone-12 "$RUNTIME" || true)
 if [ -z "$DEVICE" ]; then
-  RUNTIME=$(xcrun simctl list runtimes available | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS-2[6-9][0-9-]*" | tail -n 1)
-  DEVICE=$(xcrun simctl create Capturas com.apple.CoreSimulator.SimDeviceType.iPhone-14 "$RUNTIME")
+  # The same screen, or at least one
+  xcrun simctl list devices available | sed -n '/^-- iOS 2[6-9]/,/^-- [^i]/p' > devices.txt
+  DEVICE=$( (grep -E "iPhone (14|13|16e|17e) \(" devices.txt; grep "iPhone" devices.txt) | head -n 1 | grep -oE "[0-9A-F-]{36}")
 fi
+echo "$DEVICE"
 xcrun simctl boot "$DEVICE" || true
 xcrun simctl bootstatus "$DEVICE" -b > /dev/null
 xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
