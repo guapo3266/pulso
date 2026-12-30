@@ -49,7 +49,7 @@ struct WorkoutsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(months, id: \.month) { month in
-                    Text(month.month, format: .dateTime.month(.wide).year())
+                    Text(month.month.formatted(.dateTime.month(.wide).year()).firstUppercased)
                         .font(.headline)
                         .padding(.top, 12)
                         .accessibilityAddTraits(.isHeader)
@@ -209,7 +209,8 @@ private struct WorkoutHeartRate: View {
             // Thirds, so that the last one has room for its label too
             AxisMarks(values: (0..<3).map { workout.interval.start + workout.interval.duration * Double($0) / 3 }) {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color(uiColor: .separator))
-                AxisValueLabel(format: .dateTime.hour().minute(), anchor: .topLeading)
+                // Morning or afternoon is said above
+                AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute(), anchor: .topLeading)
             }
         }
         .chartYAxis {
@@ -253,10 +254,12 @@ private struct Kilometres: View {
 private extension Int {
     // Seconds as 5:42
     var clock: String { "\(self / 60):\(self % 60 < 10 ? "0" : "")\(self % 60)" }
+}
 
-    // 850 m, 4.2 km
+extension Int {
+    // 850 m, 4.2 km. In kilometres everywhere, as the band gives the pace of each one.
     var metres: String {
-        Measurement(value: Double(self), unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0...1))))
+        let length = self < 1000 ? Measurement(value: Double(self), unit: UnitLength.meters) : Measurement(value: Double(self) / 1000, unit: UnitLength.kilometers)
+        return length.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))))
     }
 }

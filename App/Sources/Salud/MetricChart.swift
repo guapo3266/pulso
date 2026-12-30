@@ -154,9 +154,11 @@ struct MetricChart: View {
     private var timeAxis: some AxisContent {
         switch history.range {
         case .day:
-            AxisMarks(values: .stride(by: .hour, count: 6)) {
+            AxisMarks(values: .stride(by: .hour, count: 6)) { hour in
                 AxisGridLine(stroke: hairline).foregroundStyle(Color(uiColor: .separator))
-                AxisValueLabel(format: .dateTime.hour(), anchor: .topLeading)
+                AxisValueLabel(anchor: .topLeading) {
+                    if let time = hour.as(Date.self) { Text(typeSize.isAccessibilitySize ? time.bareHour : time.formatted(.dateTime.hour())) }
+                }
             }
         case .week:
             AxisMarks(values: .stride(by: .day)) {

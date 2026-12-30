@@ -80,9 +80,9 @@ private struct BandRow<Detail: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(color).frame(width: iconWidth)
-            Text(name)
+            Text(name).layoutPriority(1)
             Spacer(minLength: 8)
-            detail.foregroundStyle(.secondary).lineLimit(1)
+            detail.foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
             if isLink {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))

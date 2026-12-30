@@ -248,4 +248,14 @@ extension Date {
     func dayTitle(short: Bool = false) -> String {
         formatted(.dateTime.weekday(short ? .abbreviated : .wide).day().month(.abbreviated)).firstUppercased
     }
+
+    // The number alone, where "12 AM" or "00 Uhr" do not fit
+    var bareHour: String {
+        let hour = Calendar.current.component(.hour, from: self)
+        return switch Locale.current.hourCycle {
+        case .oneToTwelve: "\((hour + 11) % 12 + 1)"
+        case .zeroToEleven: "\(hour % 12)"
+        default: "\(hour)"
+        }
+    }
 }

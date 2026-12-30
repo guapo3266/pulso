@@ -140,9 +140,7 @@ struct NoteView: View {
         HStack(spacing: 5) {
             switch note {
             case .distance(let metres):
-                Text(Measurement(value: Double(metres), unit: UnitLength.meters)
-                    .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0...1)))))
-                    .fontWeight(.semibold)
+                Text(metres.metres).fontWeight(.semibold)
             case .resting(let value):
                 if shape == .ranges {
                     RestingMark(size: 9)

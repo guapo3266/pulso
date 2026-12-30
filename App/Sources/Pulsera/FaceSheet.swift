@@ -238,7 +238,7 @@ extension PhotoFace.Moment {
     }
 }
 
-private extension Weekday {
+extension Weekday {
     // LUN, MAR ... DOM
     static var fromMonday: [String] {
         let names = Calendar.current.shortStandaloneWeekdaySymbols.map { String($0.prefix(3)).uppercased() }

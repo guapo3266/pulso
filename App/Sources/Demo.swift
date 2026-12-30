@@ -58,7 +58,7 @@ struct Demo {
     private func showFaces() {
         let drawn = PhotoFace.Layout.allCases.enumerated().map { i, layout in
             (BandFace(id: "20000000\(i)", version: "1.0.0", type: i == 0 ? 5 : 4),
-             UIImage(cgImage: PhotoFace(photo: Self.photo, area: CGRect(x: 100 + i * 120, y: 0, width: 474, height: 900), layout: layout).preview(scale: 2)))
+             UIImage(cgImage: PhotoFace(photo: Self.photo, area: CGRect(x: 100 + i * 120, y: 0, width: 474, height: 900), layout: layout, weekdays: Weekday.fromMonday).preview(scale: 2)))
         }
         model.controls.faces.demo(drawn.map(\.0) + [BandFace(id: "1001", version: "1.0.0", type: 2, name: "Aurora"), BandFace(id: "1002", version: "1.0.0", type: 2)],
                                   covers: Dictionary(uniqueKeysWithValues: drawn.map { ($0.0.id, $0.1) }))
