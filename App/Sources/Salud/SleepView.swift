@@ -105,18 +105,23 @@ private struct NightStrip: View {
 
     var body: some View {
         let longest = max(1, nights.map(\.asleepMinutes).max() ?? 1)
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                ForEach(nights) { night in
-                    bar(night, height: 52 * CGFloat(night.asleepMinutes) / CGFloat(longest))
-                        .containerRelativeFrame(.horizontal, count: 7, spacing: 0)
+        // Measured: with containerRelativeFrame the nights got no width at all in a simulated iPhone 12
+        GeometryReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(nights) { night in
+                        bar(night, height: 52 * CGFloat(night.asleepMinutes) / CGFloat(longest)).frame(width: proxy.size.width / 7)
+                    }
                 }
             }
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+            .defaultScrollAnchor(.trailing)
         }
-        .scrollTargetBehavior(.paging)
-        .scrollIndicators(.hidden)
-        .defaultScrollAnchor(.trailing)
+        .frame(height: 52 + 4 + letterSize)
     }
+
+    private var letterSize: CGFloat { min(40, letterHeight) }
 
     private func bar(_ night: Night, height: CGFloat) -> some View {
         let isChosen = night.day == chosen
@@ -130,7 +135,7 @@ private struct NightStrip: View {
                 Text(night.day, format: .dateTime.weekday(.narrow))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(isChosen ? AnyShapeStyle(Color.backdrop) : AnyShapeStyle(.secondary))
-                    .frame(width: min(40, letterHeight), height: min(40, letterHeight))
+                    .frame(width: letterSize, height: letterSize)
                     .background { if isChosen { Circle().fill(Color.primary) } }
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }

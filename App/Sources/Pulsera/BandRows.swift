@@ -80,9 +80,19 @@ private struct BandRow<Detail: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(color).frame(width: iconWidth)
-            Text(name).layoutPriority(1)
-            Spacer(minLength: 8)
-            detail.foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+            // One under the other where large text leaves no room for both
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text(name)
+                    Spacer(minLength: 0)
+                    detail.foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                    detail.foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if isLink {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -90,6 +100,7 @@ private struct BandRow<Detail: View>: View {
             }
         }
         .padding(.horizontal, 16)
+        .padding(.vertical, 8)
         .frame(minHeight: 54)
         .contentShape(.rect)
     }
