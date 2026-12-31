@@ -108,6 +108,9 @@ struct PhotoFace: Equatable {
 
     private var dayBox: CGRect { CGRect(origin: CGPoint(x: weekdayCell.maxX + date.space, y: dateBaseline - date.baseline), size: date.box) }
 
+    // Below the baseline and above a flat digit: the round ones go a little over
+    private var margin: CGFloat { (2 * scale).rounded(.up) }
+
     // As wide as its cell allows
     private var digitFont: (font: CTFont, thin: CTFont, cell: CGSize) {
         let width = ((layout == .tall ? 64 : 41) * scale).rounded()
@@ -115,7 +118,7 @@ struct PhotoFace: Equatable {
         let widest = (0...9).map { Self.line("\($0)", sample, ink.color).width }.max() ?? 50
         let size = min(118 * scale, 100 * width / widest)
         let font = CTFontCreateWithName(Self.bold as CFString, size, nil)
-        return (font, CTFontCreateWithName(Self.light as CFString, size, nil), CGSize(width: width, height: CTFontGetCapHeight(font).rounded(.up) + 4))
+        return (font, CTFontCreateWithName(Self.light as CFString, size, nil), CGSize(width: width, height: CTFontGetCapHeight(font).rounded(.up) + 2 * margin))
     }
 
     private static let bold = "AvenirNextCondensed-DemiBold"
@@ -180,7 +183,7 @@ struct PhotoFace: Equatable {
 
     private func draw(_ digit: Int, in cell: CGRect, _ font: CTFont, _ color: CGColor, _ context: CGContext) {
         let text = Self.line("\(digit)", font, color)
-        write(text.line, x: cell.midX - text.width / 2, baseline: cell.maxY - 2, context)
+        write(text.line, x: cell.midX - text.width / 2, baseline: cell.maxY - margin, context)
     }
 
     private func drawWeekday(_ weekday: Int, _ context: CGContext) {
