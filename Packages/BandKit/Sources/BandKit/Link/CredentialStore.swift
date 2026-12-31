@@ -1,12 +1,12 @@
 import Foundation
 import Security
 
-// Secrets kept between launches: the HiChain pairing key of each watch and the optional Huawei account ID.
+// Secrets kept between launches: the pairing key of each watch and the optional Huawei account ID.
 // They live in the Keychain (this device only; readable after the first unlock, so a background relaunch for the
 // watch can still pair). Older builds kept them in UserDefaults: a value found there is copied to the Keychain on
 // first read and removed from UserDefaults only after that write succeeded, so an upgrade never loses a pairing.
 // If the Keychain refuses a write, the value stays in UserDefaults rather than being lost (losing the pairing key
-// would mean pairing again from the PIN step).
+// would mean pairing again from the PIN step). The keys and addresses of watches without HiChain never go there.
 protocol SecretBackend {
     func read(_ key: String) -> String?
     func write(_ value: String, for key: String) -> Bool
@@ -55,6 +55,8 @@ struct CredentialStore {
     static let shared = CredentialStore(secure: KeychainBackend(), legacy: .standard)
 
     static func authTokenKey(_ watch: String) -> String { "authToken." + watch }
+    static func bondKey(_ watch: String) -> String { "bond." + watch }
+    static func macKey(_ watch: String) -> String { "mac." + watch }
     static let huaweiAccountKey = "huaweiAccount"
 
     func string(_ key: String) -> String? {

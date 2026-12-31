@@ -85,6 +85,17 @@ enum Wire {
         hmac(hmac(salt, key), Array(info.utf8), [1])
     }
 
+    // RFC 8018 with 32 bytes of output: one block
+    static func pbkdf2(_ password: [UInt8], salt: [UInt8], rounds: Int) -> [UInt8] {
+        var last = hmac(password, salt, [0, 0, 0, 1])
+        var key = last
+        for _ in 1..<rounds {
+            last = hmac(password, last)
+            key = zip(key, last).map { $0 ^ $1 }
+        }
+        return key
+    }
+
     static func gcmSeal(_ plain: [UInt8], _ key: [UInt8], _ iv: [UInt8], aad: [UInt8] = []) -> [UInt8] {
         guard let nonce = try? AES.GCM.Nonce(data: iv),
               let box = try? AES.GCM.seal(plain, using: SymmetricKey(data: key), nonce: nonce, authenticating: aad) else { return [] }

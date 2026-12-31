@@ -6,6 +6,8 @@ enum HuaweiSessionError: Error, CustomStringConvertible {
     case notPaired
     case unsupported(String)
     case forbidden
+    // The legacy pairing cannot go on without the watch's Bluetooth address, or did not work with the one there is
+    case needsMAC(isWrong: Bool)
 
     var description: String {
         switch self {
@@ -14,6 +16,7 @@ enum HuaweiSessionError: Error, CustomStringConvertible {
         case .notPaired: return "La pulsera no está emparejada"
         case .unsupported(let s): return "No compatible: \(s)"
         case .forbidden: return "Comando bloqueado"
+        case .needsMAC(let isWrong): return isWrong ? "La pulsera no aceptó la clave con esta dirección MAC" : "Falta la dirección MAC de la pulsera"
         }
     }
 }
@@ -38,6 +41,32 @@ struct BandIdentityStore {
     func setAuthToken(_ token: [UInt8]?, for band: String) {
         credentials.set(token?.hexCompact, for: CredentialStore.authTokenKey(band))
     }
+
+    // The bond and the address only ever live in the Keychain: when it refuses the write there is no pairing
+
+    func bond(for band: String) -> Bond? {
+        credentials.secure.read(CredentialStore.bondKey(band)).flatMap { try? JSONDecoder().decode(Bond.self, from: Data($0.utf8)) }
+    }
+
+    func setBond(_ bond: Bond, for band: String) -> Bool {
+        guard let data = try? JSONEncoder().encode(bond) else { return false }
+        return credentials.secure.write(String(decoding: data, as: UTF8.self), for: CredentialStore.bondKey(band))
+    }
+
+    func mac(for band: String) -> MACAddress? { credentials.secure.read(CredentialStore.macKey(band)).flatMap { MACAddress($0) } }
+
+    @discardableResult
+    func setMAC(_ mac: MACAddress, for band: String) -> Bool { credentials.secure.write(mac.text, for: CredentialStore.macKey(band)) }
+
+    func hasPairing(for band: String) -> Bool { authToken(for: band) != nil || bond(for: band)?.isProven == true }
+
+    // The address stays: a new key needs it again
+    func forgetPairing(for band: String) {
+        setAuthToken(nil, for: band)
+        credentials.secure.delete(CredentialStore.bondKey(band))
+    }
+
+    func forgetMAC(for band: String) { credentials.secure.delete(CredentialStore.macKey(band)) }
 }
 
 // Packets that arrive on their own schedule: whoever expects one takes it with next(), in order of arrival
@@ -98,8 +127,8 @@ final class Mailbox<Element> {
 }
 
 // Request/response exchange with the band, pairing and encryption.
-// From HuaSideload (AGPL-3.0, fe26eb1), reduced to HiChain and changed for the Band 10:
-// every message goes out in slices, encrypted file blocks are decrypted, and no value ever reaches the log.
+// From HuaSideload (AGPL-3.0, fe26eb1), changed for the Band 10: every message goes out in slices, encrypted file blocks
+// are decrypted, and no value ever reaches the log. HiChain is here; for older watches, HiChainLite and LegacyPairing.
 @MainActor
 final class HuaweiSession {
     private struct Waiter {
@@ -116,6 +145,10 @@ final class HuaweiSession {
     private(set) var link: LinkInfo?
     private(set) var isPaired = false
     private var sessionKey: [UInt8]?
+    // HiChain Lite and legacy: the last number used in an IV
+    private var ivCount: UInt32?
+    // Paired in one of those two ways, which know nothing of Huawei accounts
+    var isBonded: Bool { ivCount != nil }
     private var waiters: [Waiter] = []
 
     // When a packet last went out or came in; the keepalive only speaks when the link has been quiet
@@ -151,6 +184,11 @@ final class HuaweiSession {
     var onHeartRateStuck: (() -> Void)?
     var heartRateClosing: HeartRateStream.Closing?
 
+    // Seen in what the watch advertises; one that is saved goes first
+    var advertisedMAC: MACAddress?
+    // The key is on its way to the watch, wrapped with an address that has not worked yet
+    var isTryingMAC = false
+
     private var sentConnectStatus = false
     private var notedOnce: Set<String> = []
 
@@ -179,6 +217,9 @@ final class HuaweiSession {
         link = nil
         isPaired = false
         sessionKey = nil
+        ivCount = nil
+        advertisedMAC = nil
+        isTryingMAC = false
         sentConnectStatus = false
         notedOnce = []
         activeFile = nil
@@ -192,12 +233,13 @@ final class HuaweiSession {
         pending.forEach { $0.continuation.resume(throwing: HuaweiSessionError.disconnected) }
     }
 
-    func hasPairing(for band: String) -> Bool { identity.authToken(for: band) != nil }
+    func hasPairing(for band: String) -> Bool { identity.hasPairing(for: band) }
 
     func forgetPairing(for band: String) {
-        identity.setAuthToken(nil, for: band)
+        identity.forgetPairing(for: band)
         isPaired = false
         sessionKey = nil
+        ivCount = nil
     }
 
 #if DEBUG
@@ -384,19 +426,28 @@ final class HuaweiSession {
     // HuaweiTLV.encryptRaw: encrypts raw bytes and wraps them in a 7C/7D/7E TLV
     private func encrypt(_ bytes: [UInt8]) throws -> [UInt8] {
         guard let key = sessionKey, let link else { throw HuaweiSessionError.notPaired }
-        let iv = HCrypto.random(16)
+        let iv = nextIV()
         let cipher = link.usesGCM
             ? try HCrypto.gcmSeal(bytes, key: key, nonce: iv)
             : try HCrypto.cbcEncrypt(bytes, key: key, iv: iv)
         return HuaweiTLV().with(0x7C, [0x01]).with(0x7D, iv).with(0x7E, cipher).serialize()
     }
 
+    // ParamsProvider.getIv
+    private func nextIV() -> [UInt8] {
+        guard var count = ivCount else { return HCrypto.random(16) }
+        defer { ivCount = count }
+        return Bonding.nextIV(after: &count)
+    }
+
     // MARK: - Pairing
 
-    // HuaweiSupportProvider: LinkParams -> SecurityNegotiation -> (PinCode + HiChain op 1) -> HiChain op 2
+    // HuaweiSupportProvider: LinkParams -> SecurityNegotiation -> (PinCode + HiChain op 1) -> HiChain op 2.
+    // The oldest watches leave this way after LinkParams, others after SecurityNegotiation (initializeDeviceDealHiChain).
     func pair(band: String) async throws {
         isPaired = false
         sessionKey = nil
+        ivCount = nil
         onPairingStage?(.negotiating)
 
         let linkResponse = try await request(LinkParams.serviceId, LinkParams.commandId, LinkParams.request, label: "Enlace", encrypted: false)
@@ -404,6 +455,11 @@ final class HuaweiSession {
         let link = LinkInfo(linkTLV)
         self.link = link
         log(.info, "Protocolo \(link.protocolVersion), trozos de \(link.sliceSize) B, autenticación \(link.authVersion), tipo \(link.deviceSupportType), \(link.usesGCM ? "GCM" : "CBC")")
+        switch link.deviceSupportType {
+        case 0: return try await pairLegacy(band: band, link: link)
+        case 1...4: break
+        default: throw HuaweiSessionError.unsupported("pulsera de tipo \(link.deviceSupportType)")
+        }
 
         let deviceId = identity.deviceId
         onSecret?(String(decoding: deviceId, as: UTF8.self))
@@ -416,6 +472,7 @@ final class HuaweiSession {
         // The band's UDID and Bluetooth MAC: not used, only kept out of the log
         for tag in [UInt8(0x05), 0x09] { negotiationTLV.text(tag).map { onSecret?($0) } }
         let authType = SecurityNegotiation.authType(negotiationTLV)
+        if HiChainLite.supports(link, authType: authType) { return try await pairLite(band: band, link: link) }
         guard SecurityNegotiation.isHiChain(authType) else {
             throw HuaweiSessionError.unsupported(String(format: "emparejamiento de tipo 0x%X", authType))
         }
@@ -433,6 +490,46 @@ final class HuaweiSession {
         sessionKey = try await hiChain(operation: 2, key: authToken, deviceId: deviceId)
         // Saved only now: a key from a handshake that did not finish would make every reconnect fail
         if saved == nil { identity.setAuthToken(authToken, for: band) }
+        isPaired = true
+        log(.success, "Conexión cifrada")
+    }
+
+    // The end of HiChain Lite and legacy: hands the key over, unless the watch has it, and opens the channel with it.
+    // The answer to the key proves little, so the pairing only counts once an encrypted question has been answered.
+    func openChannel(_ bond: Bond, count: UInt32, for band: String, wrappingKey: [UInt8]? = nil) async throws {
+        guard let link else { throw HuaweiSessionError.disconnected }
+        sessionKey = bond.secret
+        ivCount = count
+        do {
+            if let wrappingKey {
+                // Before it is sent: the watch may take it and the answer get lost
+                guard bond.isProven || identity.setBond(bond, for: band) else { throw HuaweiAuthError.crypto("el llavero no guardó la clave") }
+                let message = try Bonding.bond(bond.secret, wrappingKey: wrappingKey, iv: nextIV(), deviceId: identity.deviceId, usesGCM: link.usesGCM)
+                let response = try await request(0x01, Bonding.Command.bond, message, label: "Vínculo", encrypted: false, timeout: 60)
+                if let code = response.resultCode, code != HuaweiPacket.resultSuccess {
+                    throw HuaweiAuthError.watchError(String(format: "Vínculo (0x%X)", code))
+                }
+                if !bond.isProven { onPairingStage?(.authenticating) }
+            }
+            do {
+                _ = try await battery()
+            } catch HuaweiSessionError.timeout where bond.isProven {
+                // A good key is not given up for one lost answer
+                _ = try await battery()
+            }
+        } catch {
+            sessionKey = nil
+            ivCount = nil
+            if case HuaweiSessionError.disconnected = error { throw error }
+            guard bond.isProven else { throw error }
+            log(.error, "\(error)")
+            throw HuaweiAuthError.pairingReplaced("clave")
+        }
+        if !bond.isProven {
+            var proven = bond
+            proven.isProven = true
+            guard identity.setBond(proven, for: band) else { throw HuaweiAuthError.crypto("el llavero no guardó la clave") }
+        }
         isPaired = true
         log(.success, "Conexión cifrada")
     }

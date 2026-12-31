@@ -18,6 +18,7 @@ final class FakeBand {
     static let newKey = (0..<32).map { UInt8($0 * 5 + 60) }
     // DIGEST_SECRET_v1
     private static let pinSecret = Wire.bytes("70FB6C24035FDB552F38898AEEDE3F69")
+    private static let secretV2 = Wire.bytes("93ACDEF76ACB09857DBFE5261AABCD78"), secretV3 = Wire.bytes("9C2763A9CCE134766DE3FF6118200553")
     static let slice = 244
     static let success = 0x186A0
 
@@ -25,11 +26,31 @@ final class FakeBand {
         case band10     // support type 4: GCM, with the PIN in CBC
         case gcm        // encrypt method 1: everything in GCM
         case cbc
+        // Older watches, which know nothing of HiChain
+        case lite
+        case legacy
+        case legacyGCM
+        case unknown
 
-        var supportType: UInt8 { self == .band10 ? 4 : 2 }
-        var encryptMethod: UInt8 { self == .gcm ? 1 : 0 }
-        var usesGCM: Bool { self != .cbc }
+        // Those with HiChain
+        static let allCases: [Link] = [.band10, .gcm, .cbc]
+
+        var supportType: UInt8 {
+            switch self {
+            case .band10: 4
+            case .gcm, .cbc, .lite: 2
+            case .legacy, .legacyGCM: 0
+            case .unknown: 9
+            }
+        }
+        var encryptMethod: UInt8 { self == .gcm || self == .legacyGCM ? 1 : 0 }
+        var usesGCM: Bool { self == .band10 || encryptMethod == 1 }
+        var isLegacy: Bool { supportType == 0 }
+        var isBonded: Bool { self == .lite || isLegacy }
     }
+
+    // What it does with a key that it cannot read
+    enum BadKey: CaseIterable { case refuses, saysNothing, hangsUp, takesRubbish }
 
     struct Message {
         let service: UInt8
@@ -54,6 +75,13 @@ final class FakeBand {
     var key: [UInt8]?
     var pinOnTheWire = FakeBand.pin
     var lastStepIsWrong = false
+    // Of the older ones. The PIN is the one it checks, not the one it sends.
+    var authVersion: UInt8 = 1
+    var authAlgorithm: UInt8 = 0
+    var pinInside = FakeBand.pin
+    var badKey = BadKey.refuses
+    // The number in the last IV that it was sent
+    var ivCount: UInt32 = 0x0102_0304
 
     var commands: [UInt8: [UInt8]] = [
         0x01: [0x04, 0x07, 0x08, 0x09, 0x0A, 0x30, 0x31, 0x35, 0x37],
@@ -222,6 +250,15 @@ final class FakeBand {
     private var sliceCount = 0
     private var ivs: Set<[UInt8]> = []
 
+    // HuaweiCrypto.initializationVector
+    private func check(_ iv: [UInt8]) {
+        if !ivs.insert(iv).inserted { complaints.append("IV used twice") }
+        guard link.isBonded else { return }
+        let count = iv.suffix(4).reduce(UInt32(0)) { $0 * 256 + UInt32($1) }
+        if count != (ivCount == .max ? 1 : ivCount + 1) { complaints.append("IV \(count) after \(ivCount)") }
+        ivCount = count
+    }
+
     private func write(_ frame: [UInt8]) {
         guard isConnected else { return }
         if firstWrite == nil { firstWrite = frame }
@@ -250,7 +287,7 @@ final class FakeBand {
             guard let sessionKey, let iv = tags[0x7D], let cipher = tags[0x7E],
                   let plain = link.usesGCM ? Wire.gcmOpen(cipher, sessionKey, iv) : Wire.cbcOpen(cipher, sessionKey, iv),
                   let inner = Tags(plain) else { return complaints.append(String(format: "cannot decrypt %02X/%02X", service, command)) }
-            if !ivs.insert(iv).inserted { complaints.append("IV used twice") }
+            check(iv)
             tags = inner
         }
         let message = Message(service: service, command: command, tags: tags, isEncrypted: isEncrypted, frames: frames)
@@ -260,7 +297,7 @@ final class FakeBand {
             Task { disconnect() }
             return
         }
-        let mayBePlain = service == 0x01 && [0x01, 0x28, 0x2C, 0x33].contains(command)
+        let mayBePlain = service == 0x01 && ([0x01, 0x28, 0x2C, 0x33] + (link.isBonded ? [0x0E, 0x0F, 0x13] : [])).contains(command)
             || message.id == [0x2C, 0x04] && files.contains { $0.isPlain }
         guard isEncrypted != mayBePlain else { return complaints.append(String(format: "%02X/%02X, encrypted: ", service, command) + "\(isEncrypted)") }
         if silent.contains(message.id) { return }
@@ -316,9 +353,10 @@ final class FakeBand {
         switch (message.service, message.command) {
         case (0x01, 0x01):
             sessionKey = nil
+            self.nonce = nil
             let nonce = (0..<16).map { UInt8($0 + 100) }
-            sendPlain(0x01, 0x01, Wire.tlv([0x01: [2], 0x02: Wire.be(Self.slice, 2), 0x03: Wire.be(247, 2), 0x04: Wire.be(20, 2), 0x05: [1, 1] + nonce,
-                                            0x07: [link.supportType], 0x08: [0], 0x09: [key == nil ? 0 : 1], 0x0C: [link.encryptMethod]]))
+            sendPlain(0x01, 0x01, Wire.tlv([0x01: [2], 0x02: Wire.be(Self.slice, 2), 0x03: Wire.be(247, 2), 0x04: Wire.be(20, 2), 0x05: [1, authVersion] + nonce,
+                                            0x07: [link.supportType], 0x08: [authAlgorithm], 0x09: [key == nil ? 0 : 1], 0x0C: [link.encryptMethod]]))
         case (0x01, 0x33): negotiate(tags)
         case (0x01, 0x2C):
             let iv = (0..<16).map { UInt8($0 + 7) }
@@ -326,6 +364,9 @@ final class FakeBand {
             let cipher = link.encryptMethod == 1 ? Wire.gcmSeal(pin, Self.pinSecret, iv) : Wire.cbcSeal(pin, Self.pinSecret, iv)
             sendPlain(0x01, 0x2C, Wire.tlv([0x01: cipher, 0x02: iv]))
         case (0x01, 0x28): hiChain(tags)
+        case (0x01, 0x13) where link.isBonded: authenticate(tags)
+        case (0x01, 0x0F) where link.isBonded: tellParameters(tags)
+        case (0x01, 0x0E) where link.isBonded: takeKey(tags)
 
         case (0x01, 0x07):
             send(0x01, 0x07, Wire.tlv([0x07: Array("5.0.0.999".utf8), 0x09: Array(Self.serial.utf8), 0x0A: Array("ABC-B99".utf8),
@@ -495,6 +536,7 @@ final class FakeBand {
         if !wantsPlainPieces {
             guard let tags = Tags(body), tags[0x7C] == [1], let sessionKey, let iv = tags[0x7D], let cipher = tags[0x7E],
                   let plain = link.usesGCM ? Wire.gcmOpen(cipher, sessionKey, iv) : Wire.cbcOpen(cipher, sessionKey, iv) else { return complaints.append("piece not encrypted") }
+            check(iv)
             body = plain
         }
         guard let upload else { return complaints.append("a piece nobody asked for") }
@@ -534,6 +576,8 @@ final class FakeBand {
         if mode == 4, tags[0x06] != [] || tags[0x07]?.isEmpty != false { complaints.append("no phone model") }
         if link.encryptMethod == 1, tags[0x0D] != [1] { complaints.append("no 0D for GCM") }
         if phoneId.count != 32 { complaints.append("phone ID of \(phoneId.count) B") }
+        if link.isLegacy { complaints.append("negotiation with a watch that has none") }
+        if link == .lite { return sendPlain(0x01, 0x33, Wire.tlv([0x02: [1], 0x05: Array(Self.udid.utf8), 0x09: Array(Self.mac.utf8)])) }
         // 4 ^ 1 = 5: HiChain
         sendPlain(0x01, 0x33, Wire.tlv([0x01: [4], 0x02: [1], 0x05: Array(Self.udid.utf8), 0x09: Array(Self.mac.utf8)]))
     }
@@ -618,6 +662,80 @@ final class FakeBand {
     private func reply(_ json: [String: Any]) {
         let text = (try? JSONSerialization.data(withJSONObject: json)).map { [UInt8]($0) } ?? []
         sendPlain(0x01, 0x28, Wire.tlv([0x01: text + [0], 0x04: [0]]))
+    }
+
+    // MARK: - Pairing without HiChain
+
+    private var nonce: [UInt8]?
+    private var phoneSerial: [UInt8]?
+    // The phone whose key it has
+    private var bondedSerial: [UInt8]?
+
+    // HuaweiCrypto.computeDigest and computeDigestHiChainLite
+    private func digest(_ message: [UInt8], _ nonce: [UInt8]) -> [UInt8] {
+        var secret = authVersion == 2 ? Self.secretV2 : authVersion == 3 ? Self.secretV3 : Self.pinSecret
+        if link == .lite {
+            let hash = Wire.sha256(Array(Wire.hex(Array(pinInside.utf8)).utf8))
+            for i in 0..<16 { secret[i] ^= hash[i] }
+        }
+        let first = link == .lite && authAlgorithm == 1
+            ? Wire.pbkdf2(Array(Wire.hex(secret + message).utf8), salt: Array(Wire.hex(nonce).utf8), rounds: 1000)
+            : Wire.hmac(secret + message, nonce)
+        return Wire.hmac(first, nonce) + first
+    }
+
+    private var challenge: [UInt8] { authVersion == 4 ? [4, 0] : [1, 0] }
+
+    private func authenticate(_ tags: Tags) {
+        guard tags.tags == (link == .lite ? [0x01, 0x02, 0x03] : [0x01, 0x02]), let version = tags[0x02], version.count == 18,
+              Array(version[..<2]) == [0, authVersion], link != .lite || tags[0x03] == [authAlgorithm] else { return complaints.append("authentication") }
+        let both = (0..<16).map { UInt8($0 + 100) } + version[2...]
+        guard tags[0x01] == Array(digest(challenge, both)[..<32]) else {
+            return sendPlain(0x01, 0x13, Wire.tlv([0x7F: Wire.be(0x186A3, 4)]))
+        }
+        nonce = both
+        sendPlain(0x01, 0x13, Wire.tlv([0x01: lastStepIsWrong ? [UInt8](repeating: 7, count: 32) : Array(digest([1, 0x10], both)[..<32])]))
+    }
+
+    private func tellParameters(_ tags: Tags) {
+        let mac = tags.text(0x07) ?? ""
+        if nonce == nil || tags.tags != [0x01, 0x03, 0x04, 0x05, 0x07, 0x09] || tags[0x04] != [2] || tags.text(0x03)?.count != 6
+            || mac.range(of: "^FF:FF:FF(:[0-9A-F]{2}){3}$", options: .regularExpression) == nil
+            || !mac.replacingOccurrences(of: ":", with: "").hasSuffix(tags.text(0x03) ?? "-") { complaints.append("bond parameters") }
+        phoneSerial = tags[0x03]
+        let isKnown = key != nil && bondedSerial == phoneSerial
+        sendPlain(0x01, 0x0F, Wire.tlv([0x01: [isKnown ? 1 : 0], 0x09: Wire.be(Int(ivCount), 4)]))
+        // Gadgetbridge goes straight on from here
+        if isKnown, link.isLegacy { sessionKey = key }
+    }
+
+    // HuaweiCrypto.createSecretKey, with the address it really has
+    private var addressKey: [UInt8] {
+        let one = Wire.bytes(authVersion == 1 ? "6F756A796D777134636C763933373879" : "555386FC632007AA86493522B86AE25C")
+        let two = Wire.bytes(authVersion == 1 ? "6231306A676664397937767375646139" : "33079BC57A886D3CF56137096F228000")
+        let mixed = Wire.sha256((0..<16).map { UInt8((Int(one[$0]) * 16) % 256) ^ two[$0] })
+        let address = Array((Self.mac.replacingOccurrences(of: ":", with: "") + "0000").utf8)
+        return Array(Wire.sha256((0..<16).map { mixed[$0] / 64 ^ address[$0] })[..<16])
+    }
+
+    private func takeKey(_ tags: Tags) {
+        guard let nonce, tags.tags == [0x01, 0x03, 0x05, 0x06, 0x07], tags[0x03] == [0], tags[0x05] == phoneSerial,
+              let wrapped = tags[0x06], let iv = tags[0x07] else { return complaints.append("bond") }
+        check(iv)
+        let wrapping = link == .lite ? Array(digest(challenge, nonce)[32..<48]) : addressKey
+        let plain = link.usesGCM ? Wire.gcmOpen(wrapped, wrapping, iv) : Wire.cbcOpen(wrapped, wrapping, iv)
+        let isRead = plain?.count == 16
+        if !isRead, badKey == .saysNothing { return }
+        if !isRead, badKey == .hangsUp {
+            Task { disconnect() }
+            return
+        }
+        let result = isRead || badKey == .takesRubbish ? Self.success : 0x186A4
+        sendPlain(0x01, 0x0E, Wire.tlv([0x7F: Wire.be(result, 4)]))
+        guard result == Self.success else { return }
+        key = isRead ? plain : [UInt8](repeating: 0x33, count: 16)
+        bondedSerial = phoneSerial
+        sessionKey = key
     }
 
     // MARK: - Files

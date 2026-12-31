@@ -28,6 +28,8 @@ struct BandRecovery: View {
                         .buttonStyle(.glass)
                         .controlSize(.large)
                         .fontWeight(.semibold)
+                case .failed(.needsMAC):
+                    MACField()
                 case .failed(.other):
                     main("Reintentar") { link.pairAgain() }
                 case .noBand, .connecting, .pairing, .ready:
@@ -45,6 +47,8 @@ struct BandRecovery: View {
         case .pairing(.confirmOnBand): String(localized: "Acepta en la pulsera")
         case .failed(.pairingReplaced): String(localized: "La pulsera ya no reconoce este iPhone")
         case .failed(.removedByBand): String(localized: "Olvida la pulsera en los ajustes de Bluetooth")
+        case .failed(.needsMAC(let isWrong)):
+            isWrong ? String(localized: "La pulsera no aceptó esta dirección MAC") : String(localized: "Dirección MAC de la pulsera")
         case .failed(.other(let reason)): reason
         case .noBand, .connecting, .pairing, .ready: nil
         }
@@ -64,5 +68,30 @@ struct BandRecovery: View {
     private static func openBluetooth() {
         guard let url = URL(string: "App-prefs:Bluetooth") else { return }
         UIApplication.shared.open(url) { opened in if !opened { openPulso() } }
+    }
+}
+
+private struct MACField: View {
+    @Environment(BandLink.self) private var link
+    @State private var typed = ""
+
+    private var mac: MACAddress? { MACAddress(typed) }
+
+    var body: some View {
+        VStack(spacing: 20) {
+            TextField("Dirección MAC de la pulsera", text: $typed, prompt: Text(verbatim: "00:00:00:00:00:00"))
+                .font(.body.monospaced())
+                .multilineTextAlignment(.center)
+                .keyboardType(.asciiCapable)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .frame(minHeight: 32)
+                .card(padding: 14)
+            Button { if let mac { link.pair(with: mac) } } label: { Text("Emparejar").frame(minWidth: 140) }
+                .mainAction()
+                .disabled(mac == nil)
+        }
+        .onAppear { if typed.isEmpty, let known = link.knownMAC { typed = known.text } }
     }
 }

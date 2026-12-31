@@ -47,9 +47,12 @@ struct PairingView: View {
                         NavigationLink { TechnicalLogView() } label: { Label("Registro técnico", systemImage: "doc.text") }
                     }
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Listo", systemImage: "checkmark") { isWriting = false }
+                // The number pad has no key to leave it
+                if link.state == .noBand {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Listo", systemImage: "checkmark") { isWriting = false }
+                    }
                 }
             }
         }
@@ -71,7 +74,7 @@ struct PairingView: View {
     // One that failed has its own way back to the list
     private var canCancel: Bool {
         switch link.state {
-        case .connecting, .pairing: true
+        case .connecting, .pairing, .failed(.needsMAC): true
         default: false
         }
     }

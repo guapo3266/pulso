@@ -36,6 +36,7 @@ struct Demo {
             $0.demoFirstTime()
             $0.demoLog([(.info, "Conectada"), (.error, "La pulsera no respondió")])
         }
+        case "emparejar-mac": BandLink(store: store, demo: .failed(.needsMAC(isWrong: false))) { $0.demoFirstTime() }
         case "pulsera-leyendo": BandLink(store: store, demo: .ready) { $0.demoReading() }
         case "error": BandLink(store: store, demo: .failed(.pairingReplaced))
         case "en-vivo": BandLink(store: store, demo: .ready) { $0.demoHeartRate((0..<90).map { 68 + Int(6 * sin(Double($0) / 7)) + $0 % 3 }) }

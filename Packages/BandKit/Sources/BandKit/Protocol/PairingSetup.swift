@@ -1,6 +1,6 @@
 import Foundation
 
-// Where the connection stands. "Ready" only after HiChain finished and the setup went out.
+// Where the connection stands. "Ready" only after the handshake finished and the setup went out.
 enum PairingStage: Equatable {
     case none
     case negotiating
@@ -33,7 +33,7 @@ struct AccountID: Equatable {
     }
 }
 
-// The messages after HiChain. Ported from Gadgetbridge (AGPL-3.0: HuaweiSupportProvider.initializeDeviceConfigure and
+// The messages after pairing. Ported from Gadgetbridge (AGPL-3.0: HuaweiSupportProvider.initializeDeviceConfigure and
 // initializeDynamicServices) by way of HuaSideload (AGPL-3.0). Each goes out only when the band lists its command or
 // capability.
 enum PairingSetup {
@@ -95,7 +95,7 @@ extension HuaweiSession {
         try await command(0x01, 0x05, PairingSetup.time(Date(), timeZone: .current), label: SetupResult.time)
     }
 
-    // Runs after every successful HiChain. A step that fails is reported and the others still go out, like in Gadgetbridge;
+    // Runs after every connection. A step that fails is reported and the others still go out, like in Gadgetbridge;
     // only losing the connection ends it. `known` is what the band said last time, for when it does not say it now.
     func setUp(bandName: String, account: AccountID, known: BandCapabilities? = nil) async throws -> SetupResult {
         onSecret?(account.digits)
@@ -125,7 +125,8 @@ extension HuaweiSession {
         guard let capabilities = result.capabilities ?? known else { return result }
         capabilities.summary.forEach { log(.info, $0) }
 
-        if capabilities.supports(0x1A, 0x05), capabilities.supports(0x1A, 0x06) {
+        // The account is a matter of HiChain
+        if !isBonded, capabilities.supports(0x1A, 0x05), capabilities.supports(0x1A, 0x06) {
             try await step(SetupResult.account) {
                 try await command(0x1A, 0x05, PairingSetup.account(account, differentAccount: capabilities.has(BandCapabilities.Bit.differentAccount)),
                                   label: SetupResult.account)

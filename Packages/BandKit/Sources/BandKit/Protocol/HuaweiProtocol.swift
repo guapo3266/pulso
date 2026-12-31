@@ -9,6 +9,13 @@ enum HuaweiUUID {
     static let notify = "FE02"
 }
 
+// By its name, for the ones that do not say it otherwise. HONOR also makes phones and earbuds; its bands and watches are
+// all called that (HuaweiConstants.HO_*).
+func isWatchName(_ name: String) -> Bool {
+    func has(_ word: String) -> Bool { name.localizedCaseInsensitiveContains(word) }
+    return has("huawei") || (has("honor") && (has("band") || has("watch")))
+}
+
 enum HuaweiError: Error, CustomStringConvertible {
     case badMagic(UInt8)
     case badLength(Int)

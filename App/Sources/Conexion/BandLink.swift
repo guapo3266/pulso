@@ -20,7 +20,16 @@ final class BandLink: NSObject {
     enum Problem: Equatable {
         case pairingReplaced        // the band no longer knows this iPhone: pair again
         case removedByBand          // iOS still has a pairing the band deleted: remove it in Settings
+        case needsMAC(isWrong: Bool) // an old watch that is only paired with its Bluetooth address
         case other(String)
+
+        // Connecting again does not help
+        var waitsForThePerson: Bool {
+            switch self {
+            case .pairingReplaced, .needsMAC: true
+            case .removedByBand, .other: false
+            }
+        }
     }
 
     struct Found: Identifiable, Equatable {
@@ -77,6 +86,7 @@ final class BandLink: NSObject {
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var peripheralsFound: [UUID: CBPeripheral] = [:]
+    @ObservationIgnored private var advertisedMACs: [UUID: MACAddress] = [:]
     @ObservationIgnored private var restoredToDrop: [CBPeripheral] = []
     @ObservationIgnored private var writeCharacteristic: CBCharacteristic?
     @ObservationIgnored private var notifyCharacteristic: CBCharacteristic?
@@ -298,7 +308,8 @@ final class BandLink: NSObject {
 
     private func searchOnce() {
         guard let central, central.state == .poweredOn else { return }
-        let services = [Self.service, CBUUID(string: "180A"), CBUUID(string: "180F"), CBUUID(string: "1812"), CBUUID(string: "1805")]
+        for known in central.retrieveConnectedPeripherals(withServices: [Self.service]) { discovered(known, name: known.name, rssi: nil, isHuawei: true) }
+        let services = [CBUUID(string: "180A"), CBUUID(string: "180F"), CBUUID(string: "1812"), CBUUID(string: "1805")]
         for known in central.retrieveConnectedPeripherals(withServices: services) { discovered(known, name: known.name, rssi: nil, isHuawei: false) }
         if !central.isScanning {
             central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
@@ -306,7 +317,7 @@ final class BandLink: NSObject {
     }
 
     private func discovered(_ peripheral: CBPeripheral, name: String?, rssi: Int?, isHuawei: Bool) {
-        guard let name = name ?? peripheral.name, isHuawei || name.localizedCaseInsensitiveContains("huawei") else { return }
+        guard let name = name ?? peripheral.name, isHuawei || isWatchName(name) else { return }
         peripheralsFound[peripheral.identifier] = peripheral
         let item = Found(id: peripheral.identifier, name: name, rssi: rssi)
         if let i = found.firstIndex(where: { $0.id == item.id }) {
@@ -341,9 +352,35 @@ final class BandLink: NSObject {
         state = .failed(problem)
     }
 
+    // An old watch needs its Bluetooth address, or did not work with the one it was tried with
+    private func askForMAC(isWrong: Bool) {
+        cut()
+        state = .failed(.needsMAC(isWrong: isWrong))
+    }
+
+    // What there is to begin with when it is asked for
+    var knownMAC: MACAddress? {
+        guard let band = policy.band else { return nil }
+        return session.identity.mac(for: band.uuidString) ?? advertisedMACs[band]
+    }
+
+    // Goes on with the same watch
+    func pair(with mac: MACAddress) {
+        guard central != nil, let band = policy.band else { return }
+        log.hide(mac.text)
+        guard session.identity.setMAC(mac, for: band.uuidString) else { return note(.error, "El llavero no guardó la dirección MAC") }
+        pairingRequested = true
+        failedPairings = 0
+        nextWait = 0
+        connect(.person)
+    }
+
     // Back to the list, with the account ID at hand to correct it
     func chooseAgain() {
-        if let band = policy.band { session.forgetPairing(for: band.uuidString) }
+        if let band = policy.band {
+            session.forgetPairing(for: band.uuidString)
+            session.identity.forgetMAC(for: band.uuidString)
+        }
         policy.forget()
         cut()
         defaults.removeObject(forKey: Key.paired)
@@ -513,6 +550,7 @@ final class BandLink: NSObject {
         }
         firstConnectTask?.cancel()
         let isFirst = !hasPaired
+        session.advertisedMAC = advertisedMACs[band]
         commands.run("Emparejar", { [self] in
             // Or the waits for a band that does not answer would stop with the app
             let time = BackgroundTime("Emparejar")
@@ -560,6 +598,8 @@ final class BandLink: NSObject {
         switch error {
         case HuaweiAuthError.pairingReplaced:
             handle(.rejected, .pairingReplaced)
+        case HuaweiSessionError.needsMAC(let isWrong):
+            askForMAC(isWrong: isWrong)
         case HuaweiSessionError.timeout where state == .pairing(.confirmOnBand), HuaweiAuthError.watchError where state == .pairing(.confirmOnBand):
             giveUp(.other(String(localized: "No se aceptó en la pulsera")))
         case HuaweiSessionError.timeout:
@@ -605,6 +645,7 @@ final class BandLink: NSObject {
 
     private func connectionLost(_ error: Error?) {
         let wasRenewing = isRenewing
+        let wasTryingMAC = session.isTryingMAC
         clearConnection()
         if (error as? CBError)?.code == .peerRemovedPairingInformation {
             // What the person asked for goes on once it is fixed in Settings
@@ -613,6 +654,9 @@ final class BandLink: NSObject {
         } else if state == .failed(.pairingReplaced) {
             // Only pairing again helps
             peripheral = nil
+        } else if wasTryingMAC {
+            // Hanging up is one more way of not taking the key
+            askForMAC(isWrong: true)
         } else if stage != .none || !(hasPaired || wasRenewing) {
             // The band left in the middle of the pairing or the setup
             handle(.hungUp, .other(String(localized: "La pulsera cortó el emparejamiento")))
@@ -636,7 +680,7 @@ final class BandLink: NSObject {
         hasRenewedLink = false
         nextWait = 0
         // The person may be back from fixing it in Settings
-        if hasPaired, case .failed(let problem) = state, problem != .pairingReplaced {
+        if hasPaired, case .failed(let problem) = state, !problem.waitsForThePerson {
             failedPairings = 0
             failedConnects = 0
             reconnect()
@@ -924,6 +968,10 @@ extension BandLink: @preconcurrency CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let services = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        if let data = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data,
+           let mac = MACAddress(advertised: [UInt8](data), name: advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name) {
+            advertisedMACs[peripheral.identifier] = mac
+        }
         discovered(peripheral, name: advertisementData[CBAdvertisementDataLocalNameKey] as? String,
                    rssi: RSSI.intValue == 127 ? nil : RSSI.intValue, isHuawei: services.contains(Self.service))
     }
