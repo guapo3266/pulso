@@ -13,6 +13,9 @@ struct FaceSheet: View {
     // Goes back to false also when iOS takes the gesture away
     @GestureState private var isMoving = false
     @State private var isDone = false
+    @State private var isAsking = false
+    // Which one gives up its place
+    @State private var isChoosing = false
 
     private let draft: BandFaces.Draft
     private let cover: UIImage?
@@ -22,10 +25,10 @@ struct FaceSheet: View {
         switch draft.content {
         case .photo(let photo):
             cover = nil
-            _place = State(initialValue: PhotoPlace(photo))
+            _place = State(initialValue: PhotoPlace(photo, on: draft.screen))
         case .package(let package):
             cover = BandFaces.cover(package)
-            _place = State(initialValue: PhotoPlace(nil))
+            _place = State(initialValue: PhotoPlace(nil, on: draft.screen))
         }
     }
 
@@ -34,7 +37,7 @@ struct FaceSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                FaceFrame { picture }
+                FaceFrame(screen: draft.screen) { picture }
                     .overlay {
                         if let progress = faces.progress { InstallProgress(progress: progress) }
                     }
@@ -47,9 +50,9 @@ struct FaceSheet: View {
                     }
                 }
                 if draft.pictured == nil {
-                    Button { install() } label: { Text("Instalar").frame(maxWidth: .infinity) }
+                    Button { if link.info?.onlyReplacesFaces == true { choose() } else { install() } } label: { Text("Instalar").frame(maxWidth: .infinity) }
                         .mainAction()
-                        .disabled(link.state != .ready || link.isSyncing || faces.progress != nil)
+                        .disabled(link.state != .ready || link.isSyncing || faces.progress != nil || isAsking)
                 }
             }
             .padding(24)
@@ -57,6 +60,12 @@ struct FaceSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar", systemImage: "xmark") { dismiss() }.disabled(faces.progress != nil)
+                }
+            }
+            .navigationDestination(isPresented: $isChoosing) {
+                ReplaceView { old in
+                    isChoosing = false
+                    install(over: old)
                 }
             }
         }
@@ -106,7 +115,7 @@ struct FaceSheet: View {
         HStack(spacing: 16) {
             ForEach(PhotoFace.Layout.allCases) { option in
                 Button { layout = option } label: {
-                    FaceFrame(isChosen: option == layout) {
+                    FaceFrame(screen: draft.screen, isChosen: option == layout) {
                         FacePicture(face: face(photo, option, at: start ?? place), scale: 1).equatable()
                     }
                 }
@@ -124,7 +133,7 @@ struct FaceSheet: View {
     }
 
     private func face(_ photo: CGImage, _ layout: PhotoFace.Layout, at place: PhotoPlace) -> PhotoFace {
-        PhotoFace(photo: photo, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
+        PhotoFace(photo: photo, screen: draft.screen, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
     }
 
     private func save(_ photo: CGImage, for face: BandFace) {
@@ -133,16 +142,26 @@ struct FaceSheet: View {
         dismiss()
     }
 
-    private func install() {
+    // As the band has them now: Huawei Health may have put one there meanwhile
+    private func choose() {
+        isAsking = true
+        Task {
+            await faces.load()
+            isAsking = false
+            if faces.faces == nil { faces.problem = String(localized: "No se pudo instalar") } else { isChoosing = true }
+        }
+    }
+
+    private func install(over old: BandFace? = nil) {
         Task {
             let isInstalled: Bool
             switch draft.content {
             case .photo(let photo):
                 let face = face(photo, layout, at: place)
-                let cover = UIImage(cgImage: face.preview(scale: 2))
-                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), cover: cover)
+                let cover = UIImage(cgImage: face.preview(scale: 2 * draft.screen.detail))
+                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), for: draft.screen, cover: cover, over: old)
             case .package(let package):
-                isInstalled = await faces.install(package.face, cover: cover)
+                isInstalled = await faces.install(package.file(for: link.info), for: draft.screen, cover: cover, over: old)
             }
             guard isInstalled else { return }
             isDone.toggle()
@@ -151,12 +170,50 @@ struct FaceSheet: View {
     }
 }
 
+// The faces that can give up their place, on a watch that takes no new ones
+struct ReplaceView: View {
+    @Environment(BandControls.self) private var controls
+    @State private var chosen: BandFace?
+    private let replace: (BandFace) -> Void
+
+    init(replace: @escaping (BandFace) -> Void) { self.replace = replace }
+
+    private var options: [BandFace] { controls.faces.faces?.filter(\.isReplaceable) ?? [] }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: FacesView.columns, spacing: 20) {
+                ForEach(options) { face in
+                    Button { chosen = face } label: { InstalledFace(face: face, isChosen: face == chosen) }.buttonStyle(CardButtonStyle())
+                }
+            }
+            .padding(20)
+        }
+        .overlay {
+            if options.isEmpty {
+                Text("Primero descarga una carátula gratis con Huawei Health").multilineTextAlignment(.center).padding(40)
+            }
+        }
+        .background(Color.backdrop)
+        .navigationTitle("Reemplazar")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(warning, isPresented: Binding { chosen != nil } set: { if !$0 { chosen = nil } }, titleVisibility: .visible, presenting: chosen) { face in
+            Button("Reemplazar", role: .destructive) { replace(face) }
+        }
+    }
+
+    private var warning: String {
+        guard let name = chosen?.name, !name.isEmpty else { return String(localized: "Se borrará de la pulsera.") }
+        return String(localized: "Se borrará «\(name)» de la pulsera.")
+    }
+}
+
 // Drawn again only when something of it changes
 private struct FacePicture: View, Equatable {
     let face: PhotoFace
     let scale: CGFloat
 
-    var body: some View { Image(decorative: face.preview(.now, scale: scale), scale: 1).resizable() }
+    var body: some View { Image(decorative: face.preview(.now, scale: scale * face.screen.detail), scale: 1).resizable() }
 }
 
 private struct InstallProgress: View {
@@ -186,15 +243,17 @@ struct PhotoPlace: Equatable {
     private var size = CGSize(width: 1, height: 1)
     private var centre = CGPoint(x: 0.5, y: 0.5)
     private var zoom: CGFloat = 1
+    // The width of the screen, for a height of 1
+    private let shape: CGFloat
 
-    init(_ photo: CGImage?) {
+    init(_ photo: CGImage?, on screen: BandScreen) {
+        shape = CGFloat(screen.width) / CGFloat(screen.height)
         guard let photo else { return }
         size = CGSize(width: photo.width, height: photo.height)
         centre = CGPoint(x: size.width / 2, y: size.height / 2)
     }
 
     var area: CGRect {
-        let shape = CGFloat(PhotoFace.width) / CGFloat(PhotoFace.height)
         let height = min(size.height, size.width / shape) / zoom
         let width = height * shape
         return CGRect(x: min(max(0, centre.x - width / 2), size.width - width), y: min(max(0, centre.y - height / 2), size.height - height), width: width, height: height)

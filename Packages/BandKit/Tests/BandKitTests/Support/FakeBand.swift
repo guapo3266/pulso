@@ -162,9 +162,14 @@ final class FakeBand {
         var version = "1.0.0"
         var type: Int
         var name = ""
+        var kind = 0
     }
 
     var faces: [Face] = []
+    // Whether it wants the file of a new version of one it has. nil: it takes none.
+    var wantsNewVersions: Bool?
+    // nil: it does not tell
+    var screen: (width: Int, height: Int)? = (194, 368)
     // What it lists a new face as, when not by the name it came with
     var renamesFacesTo: String?
     // Says nothing when it has stored one; what it would have said
@@ -464,13 +469,20 @@ final class FakeBand {
             guard let index = box.number(tag), packets.indices.contains(index), message.command == 0x0C || box[0x07] == [] else { return complaints.append("no such packet") }
             send(0x17, message.command, Wire.tlv([0x81: id + Wire.tlv([tag: Wire.be(index, 2)]) + packets[index]]))
 
+        case (0x27, 0x01):
+            guard let screen else { return }
+            send(0x27, 0x01, Wire.tlv([0x01: Array("2.4".utf8), 0x02: Wire.be(screen.width, 2), 0x03: Wire.be(screen.height, 2), 0x04: [1], 0x05: [1]]))
         case (0x27, 0x02):
             let list = faces.reduce([UInt8]()) { list, face in
-                list + Wire.tlv([0x82: Wire.tlv([0x03: Array(face.id.utf8), 0x04: Array(face.version.utf8), 0x05: [UInt8(face.type)]])])
+                let kind = face.kind == 0 ? [] : Wire.tlv([0x07: [UInt8(face.kind)]])
+                return list + Wire.tlv([0x82: Wire.tlv([0x03: Array(face.id.utf8), 0x04: Array(face.version.utf8), 0x05: [UInt8(face.type)]]) + kind])
             }
             send(0x27, 0x02, Wire.tlv([0x81: list]))
         case (0x27, 0x03):
             guard let i = faces.firstIndex(where: { $0.id == tags.text(0x01) && $0.version == tags.text(0x02) }) else {
+                if tags[0x03] == [1], let wantsNewVersions, faces.contains(where: { $0.id == tags.text(0x01) }) {
+                    return send(0x27, 0x03, Wire.tlv([0x04: [wantsNewVersions ? 1 : 0], 0x7F: Wire.be(0, 4)]))
+                }
                 return send(0x27, 0x03, Wire.tlv([0x7F: Wire.be(0x222E0, 4)]))
             }
             if tags[0x03] == [2] {
@@ -488,7 +500,11 @@ final class FakeBand {
         case (0x27, 0x05):
             if tags.number(0x7F) != Self.success { complaints.append("face not confirmed") }
             let id = tags.text(0x01) ?? ""
-            faces.append(Face(id: renamesFacesTo ?? id, type: 4))
+            if let i = faces.firstIndex(where: { $0.id == id }) {
+                faces[i].version = tags.text(0x02) ?? ""
+            } else {
+                faces.append(Face(id: renamesFacesTo ?? id, type: 4))
+            }
 
         case (0x28, 0x02):
             uploaded = []

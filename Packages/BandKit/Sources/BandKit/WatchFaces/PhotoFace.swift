@@ -5,8 +5,6 @@ import Foundation
 // A watch face made of a photo, with the time and the date on it. The band cannot put digits over a photo by itself: every
 // digit is an opaque piece of the whole picture, another one for each place and number.
 struct PhotoFace: Equatable {
-    static let width = 194, height = 368
-
     enum Layout: String, CaseIterable, Identifiable {
         case top, bottom, tall
         var id: Self { self }
@@ -30,6 +28,7 @@ struct PhotoFace: Equatable {
     }
 
     let photo: CGImage
+    let screen: BandScreen
     // The part of the photo that fills the screen, in its own pixels
     var area: CGRect
     var layout = Layout.top
@@ -39,43 +38,89 @@ struct PhotoFace: Equatable {
 
     // MARK: - Where everything goes, in the band's pixels from the top left
 
+    // It was drawn for the Band 10, 194 pixels wide: this is how many times bigger it is. On a round screen it leaves room
+    // for the curve, and the two rows have to fit in the height.
+    private var scale: CGFloat {
+        let scale = CGFloat(screen.width) / 194 * (screen.isRound ? 0.7 : 1)
+        return layout == .tall ? min(scale, CGFloat(screen.height) / 268) : scale
+    }
+
     private var cells: [CGRect] {
-        let size = digitFont.cell
-        let second = 50 + size.height, low = 336 - size.height
-        let places: [CGPoint] = switch layout {
-        case .top: [11, 52, 101, 142].map { CGPoint(x: $0, y: 42) }
-        case .bottom: [11, 52, 101, 142].map { CGPoint(x: $0, y: low) }
-        case .tall: [CGPoint(x: 33, y: 42), CGPoint(x: 97, y: 42), CGPoint(x: 33, y: second), CGPoint(x: 97, y: second)]
+        let size = digitFont.cell, isTall = layout == .tall, width = CGFloat(screen.width)
+        let left = ((width - (isTall ? 128 : 172) * scale) / 2).rounded(), right = width - left
+        let columns = isTall ? [left, right - size.width] : [left, left + size.width, right - 2 * size.width, right - size.width]
+        let second = size.height + (8 * scale).rounded()
+        let first = top(of: isTall ? second + size.height : size.height, from: left)
+        return (isTall ? [first, first + second] : [first]).flatMap { y in columns.map { CGRect(origin: CGPoint(x: $0, y: y), size: size) } }
+    }
+
+    // Where digits of this height begin when their left side is at `left`
+    private func top(of height: CGFloat, from left: CGFloat) -> CGFloat {
+        guard screen.isRound else {
+            let edge = ((layout == .bottom ? 32 : 42) * scale).rounded()
+            return layout == .bottom ? CGFloat(screen.height) - edge - height : edge
         }
-        return places.map { CGRect(origin: $0, size: size) }
+        let radius = CGFloat(screen.width) / 2
+        // How far above or below the middle it can go without coming too close to the edge
+        func reach(_ left: CGFloat) -> CGFloat {
+            let most = radius * 0.92, half = radius - left
+            return max(0, most * most - half * half).squareRoot()
+        }
+        if layout == .bottom { return (radius + reach(left) - height).rounded(.down) }
+        let dateLeft = min(dateSpan.minX, 2 * radius - dateSpan.maxX)
+        let highest = max(radius - reach(left), radius - reach(dateLeft) + date.rise + date.gap)
+        return (layout == .tall ? max(highest, radius - height / 2) : highest).rounded(.up)
     }
 
-    private var dateBaseline: CGFloat { layout == .bottom ? cells[0].minY - 12 : 30 }
+    // The band writes the day in a font and a size of its own: the weekday goes by it, and not by the screen
+    private struct DateStyle {
+        // Of the weekday's letters
+        var size: CGFloat
+        // Of its piece above the baseline, with room for the accent of MIÉ, and below
+        var rise: CGFloat, drop: CGFloat
+        // From the baseline to the digits
+        var gap: CGFloat
+        // Of the day: its font, how it is aligned in its box and where the baseline is from the top of it
+        var font: Int, align: Int, box: CGSize, baseline: CGFloat
+        // From the weekday to the box, and to the end of two digits
+        var space: CGFloat, reach: CGFloat
 
-    // The weekday ends where the day's number begins, and both are centred together
+        // The band writes 23 pixels below the top of the box, in digits 15 high (measured on photos of a Band 10)
+        static let small = DateStyle(size: 20, rise: 21, drop: 2, gap: 12, font: 146, align: 0, box: CGSize(width: 30, height: 22), baseline: 23, space: 4, reach: 28)
+        // As in DataSport, a face for 466 x 466 (HuaSideload). Its picture has the baseline at 24, but the other font is
+        // lower on a real band than in that picture.
+        static let large = DateStyle(size: 28, rise: 30, drop: 3, gap: 17, font: 149, align: 1, box: CGSize(width: 46, height: 30), baseline: 26, space: 0, reach: 38)
+    }
+
+    private var date: DateStyle { screen.width >= 250 ? .large : .small }
+    private var dateBaseline: CGFloat { cells[0].minY - date.gap }
+
+    // From the weekday to the end of the day's box. The weekday ends where the day's number begins, and both are centred together.
+    private var dateSpan: (minX: CGFloat, weekday: CGFloat, maxX: CGFloat) {
+        let width = weekdays.map { Self.line($0, dateFont, ink.color).width }.max().map { $0.rounded(.up) } ?? 0
+        let left = ((CGFloat(screen.width) - width - date.reach) / 2).rounded()
+        return (left, width, left + width + date.space + date.box.width)
+    }
+
     private var weekdayCell: CGRect {
-        let width = weekdays.map { Self.line($0, Self.dateFont, ink.color).width }.max().map { $0.rounded(.up) } ?? 0
-        let left = ((CGFloat(Self.width) - width - 4 - 24) / 2).rounded()
-        // Room for the accent of MIÉ
-        return CGRect(x: left, y: dateBaseline - 21, width: width, height: 23)
+        CGRect(x: dateSpan.minX, y: dateBaseline - date.rise, width: dateSpan.weekday, height: date.rise + date.drop)
     }
 
-    // The band writes 23 pixels below the top of the box, in digits 15 high (measured on photos of a Band 10)
-    private var dayBox: CGRect { CGRect(x: weekdayCell.maxX + 4, y: dateBaseline - 23, width: 30, height: 22) }
+    private var dayBox: CGRect { CGRect(origin: CGPoint(x: weekdayCell.maxX + date.space, y: dateBaseline - date.baseline), size: date.box) }
 
     // As wide as its cell allows
     private var digitFont: (font: CTFont, thin: CTFont, cell: CGSize) {
-        let width: CGFloat = layout == .tall ? 64 : 41
+        let width = ((layout == .tall ? 64 : 41) * scale).rounded()
         let sample = CTFontCreateWithName(Self.bold as CFString, 100, nil)
         let widest = (0...9).map { Self.line("\($0)", sample, ink.color).width }.max() ?? 50
-        let size = min(118, 100 * width / widest)
+        let size = min(118 * scale, 100 * width / widest)
         let font = CTFontCreateWithName(Self.bold as CFString, size, nil)
         return (font, CTFontCreateWithName(Self.light as CFString, size, nil), CGSize(width: width, height: CTFontGetCapHeight(font).rounded(.up) + 4))
     }
 
     private static let bold = "AvenirNextCondensed-DemiBold"
     private static let light = "AvenirNextCondensed-Regular"
-    private static let dateFont = CTFontCreateWithName("HelveticaNeue-Medium" as CFString, 20, nil)
+    private var dateFont: CTFont { CTFontCreateWithName("HelveticaNeue-Medium" as CFString, date.size, nil) }
 
     // MARK: - Drawing
 
@@ -108,10 +153,10 @@ struct PhotoFace: Equatable {
         return FaceFile.Picture(width: context.width, height: context.height, pixels: pixels)
     }
 
-    private static let screen = CGRect(x: 0, y: 0, width: width, height: height)
+    private var bounds: CGRect { CGRect(x: 0, y: 0, width: screen.width, height: screen.height) }
 
     private func drawPhoto(_ context: CGContext) {
-        let shown = Self.screen
+        let shown = bounds
         // The whole photo, so placed that its chosen area falls on the screen
         let scale = CGSize(width: shown.width / area.width, height: shown.height / area.height)
         let whole = CGRect(x: -area.minX * scale.width, y: -area.minY * scale.height,
@@ -125,8 +170,10 @@ struct PhotoFace: Equatable {
         let shade: CGFloat = ink.isDark ? 1 : 0
         let colors = [0.5, 0.5, 0].map { CGColor(srgbRed: shade, green: shade, blue: shade, alpha: $0) }
         let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: [0, 0.45, 1])!
-        let depth = layout == .tall ? cells[3].maxY + 60 : cells[0].height + 110
         let isBottom = layout == .bottom
+        let digits: CGFloat = isBottom ? shown.maxY - cells[0].minY : cells[cells.count - 1].maxY
+        let beyond: CGFloat = isBottom ? 78 : layout == .tall ? 60 : 68
+        let depth = digits + beyond * self.scale
         context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: isBottom ? shown.maxY : 0),
                                    end: CGPoint(x: 0, y: isBottom ? shown.maxY - depth : depth), options: [])
     }
@@ -137,7 +184,7 @@ struct PhotoFace: Equatable {
     }
 
     private func drawWeekday(_ weekday: Int, _ context: CGContext) {
-        let text = Self.line(weekdays[weekday - 1], Self.dateFont, ink.color)
+        let text = Self.line(weekdays[weekday - 1], dateFont, ink.color)
         write(text.line, x: weekdayCell.maxX - text.width, baseline: dateBaseline, context)
     }
 
@@ -151,15 +198,22 @@ struct PhotoFace: Equatable {
     // The face as it will be seen
     func preview(_ moment: Moment = Moment(), scale: CGFloat = 1) -> CGImage {
         let font = digitFont.font
-        return Self.canvas(Self.screen, scale: scale) { context in
+        return Self.canvas(bounds, scale: scale) { context in
             drawPhoto(context)
             for (digit, cell) in zip(moment.digits, cells) { draw(digit, in: cell, font, ink.color, context) }
             drawWeekday(moment.weekday, context)
-            write(Self.line("\(moment.day)", Self.dateFont, ink.color).line, x: dayBox.minX, baseline: dateBaseline, context)
+            let day = Self.line("\(moment.day)", dateFont, ink.color)
+            write(day.line, x: date.align == 0 ? dayBox.minX : dayBox.midX - day.width / 2, baseline: dateBaseline, context)
         }.makeImage()!
     }
 
     // MARK: - The file for the band
+
+    // The picture in its list of faces: 126 x 238 on a Band 10, 250 x 250 in faces for 466 x 466
+    private var thumbnail: CGRect {
+        let part = screen.isRound ? CGSize(width: 250.0 / 466, height: 250.0 / 466) : CGSize(width: 126.0 / 194, height: 238.0 / 368)
+        return CGRect(x: 0, y: 0, width: (bounds.width * part.width).rounded(), height: (bounds.height * part.height).rounded())
+    }
 
     func file(title: String) -> [UInt8] {
         let (font, thin, _) = digitFont
@@ -171,22 +225,22 @@ struct PhotoFace: Equatable {
         }
 
         // 001 is the one in the band's list of faces
-        let small = preview()
-        _ = add(Self.picture(Self.canvas(CGRect(x: 0, y: 0, width: 126, height: 238), scale: 1) { context in
-            context.translateBy(x: 0, y: 238)
+        let small = preview(), list = thumbnail
+        _ = add(Self.picture(Self.canvas(list, scale: 1) { context in
+            context.translateBy(x: 0, y: list.maxY)
             context.scaleBy(x: 1, y: -1)
-            context.draw(small, in: CGRect(x: 0, y: 0, width: 126, height: 238))
+            context.draw(small, in: list)
         }))
-        let ground = Self.canvas(Self.screen, scale: 1, drawPhoto)
+        let ground = Self.canvas(bounds, scale: 1, drawPhoto)
         let background = add(Self.picture(ground))
         let groundImage = ground.makeImage()!
         // Pixel by pixel what is in the background, so that no piece stands out
         func drawGround(_ context: CGContext) {
             context.saveGState()
             context.interpolationQuality = .none
-            context.translateBy(x: 0, y: Self.screen.maxY)
+            context.translateBy(x: 0, y: bounds.maxY)
             context.scaleBy(x: 1, y: -1)
-            context.draw(groundImage, in: Self.screen)
+            context.draw(groundImage, in: bounds)
             context.restoreGState()
         }
 
@@ -216,9 +270,9 @@ struct PhotoFace: Equatable {
             }))
         }
         let box = dayBox
-        let day = FaceFile.text(0, x: Int(box.minX), y: Int(box.minY), width: Int(box.width), height: Int(box.height), value: FaceFile.Value.day,
-                                color: ink.bytes, mode: .normal)
-        return FaceFile.make(title: title, elements: [
+        let day = FaceFile.text(0, x: Int(box.minX), y: Int(box.minY), width: Int(box.width), height: Int(box.height), font: date.font, align: date.align,
+                                value: FaceFile.Value.day, color: ink.bytes, mode: .normal)
+        return FaceFile.make(title: title, screen: screen.code ?? "", elements: [
             FaceFile.element(0, layers: [FaceFile.still(0, background, mode: .normal)]),
             FaceFile.element(3, containers: [FaceFile.container(0, x: Int(box.minX), y: Int(box.minY), width: Int(box.width), height: Int(box.height),
                                                                 layers: [day], kind: 10)]),
