@@ -2,10 +2,11 @@
 
 La HUAWEI Band 10 en el iPhone, sin nube ni anuncios. Sustituye a Huawei Health para lo diario: pasos, pulso, sueño, oxígeno, HRV, estrés y entrenamientos, leídos por Bluetooth y guardados solo en el teléfono. También sus alarmas, sus ajustes, el clima, hacerla sonar cuando se pierde y carátulas nuevas: archivos `.hwt` o una foto tuya.
 
-- iOS 26. Hecha para la Band 10 (NOR-B29).
+- iOS 26. Hecha para la Band 10 (NOR-B29), la única con la que está probada.
+- Con otros relojes de Huawei y algunos de Honor puede emparejar y poner carátulas, en teoría: nadie lo ha probado todavía. El sueño, el estrés y los entrenamientos se leen como los da una Band 10. En los WATCH GT y FIT con firmware 6.0.0.32 o posterior, una carátula nueva ocupa el lugar de otra descargada de la tienda de Huawei.
 - En español, inglés, portugués, francés, alemán, italiano, ruso, chino, japonés y coreano: el idioma del iPhone.
 - Se instala con SideStore, con esta fuente: `https://github.com/guapo3266/pulso/releases/latest/download/apps.json`
-- No hace falta restablecer la pulsera, pero sí el ID de la cuenta Huawei con la que se configuró.
+- No hace falta restablecer la pulsera, pero sí el ID de la cuenta Huawei con la que se configuró. Los relojes más antiguos piden además su dirección MAC.
 - **Liberar** deja la pulsera a Huawei Health hasta que la vuelvas a tomar.
 
 **Respaldo** guarda todo el historial en un archivo (JSON, o tablas CSV en un ZIP) y lo vuelve a leer sin duplicar nada. No lleva claves, el ID de cuenta ni ubicaciones, pero sí tus datos de salud, sin cifrar.
