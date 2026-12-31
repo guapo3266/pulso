@@ -174,7 +174,9 @@ struct FaceSheet: View {
 struct ReplaceView: View {
     @Environment(BandControls.self) private var controls
     @State private var chosen: BandFace?
-    let replace: (BandFace) -> Void
+    private let replace: (BandFace) -> Void
+
+    init(replace: @escaping (BandFace) -> Void) { self.replace = replace }
 
     private var options: [BandFace] { controls.faces.faces?.filter(\.isReplaceable) ?? [] }
 

@@ -173,7 +173,7 @@ struct PhotoFace: Equatable {
         let isBottom = layout == .bottom
         let digits: CGFloat = isBottom ? shown.maxY - cells[0].minY : cells[cells.count - 1].maxY
         let beyond: CGFloat = isBottom ? 78 : layout == .tall ? 60 : 68
-        let depth = digits + beyond * scale
+        let depth = digits + beyond * self.scale
         context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: isBottom ? shown.maxY : 0),
                                    end: CGPoint(x: 0, y: isBottom ? shown.maxY - depth : depth), options: [])
     }
