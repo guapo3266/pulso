@@ -13,6 +13,9 @@ struct FaceSheet: View {
     // Goes back to false also when iOS takes the gesture away
     @GestureState private var isMoving = false
     @State private var isDone = false
+    @State private var isAsking = false
+    // Which one gives up its place
+    @State private var isChoosing = false
 
     private let draft: BandFaces.Draft
     private let cover: UIImage?
@@ -47,9 +50,9 @@ struct FaceSheet: View {
                     }
                 }
                 if draft.pictured == nil {
-                    Button { install() } label: { Text("Instalar").frame(maxWidth: .infinity) }
+                    Button { if link.info?.onlyReplacesFaces == true { choose() } else { install() } } label: { Text("Instalar").frame(maxWidth: .infinity) }
                         .mainAction()
-                        .disabled(link.state != .ready || link.isSyncing || faces.progress != nil)
+                        .disabled(link.state != .ready || link.isSyncing || faces.progress != nil || isAsking)
                 }
             }
             .padding(24)
@@ -57,6 +60,12 @@ struct FaceSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar", systemImage: "xmark") { dismiss() }.disabled(faces.progress != nil)
+                }
+            }
+            .navigationDestination(isPresented: $isChoosing) {
+                ReplaceView { old in
+                    isChoosing = false
+                    install(over: old)
                 }
             }
         }
@@ -133,21 +142,67 @@ struct FaceSheet: View {
         dismiss()
     }
 
-    private func install() {
+    // As the band has them now: Huawei Health may have put one there meanwhile
+    private func choose() {
+        isAsking = true
+        Task {
+            await faces.load()
+            isAsking = false
+            if faces.faces == nil { faces.problem = String(localized: "No se pudo instalar") } else { isChoosing = true }
+        }
+    }
+
+    private func install(over old: BandFace? = nil) {
         Task {
             let isInstalled: Bool
             switch draft.content {
             case .photo(let photo):
                 let face = face(photo, layout, at: place)
                 let cover = UIImage(cgImage: face.preview(scale: 2 * draft.screen.detail))
-                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), for: draft.screen, cover: cover)
+                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), for: draft.screen, cover: cover, over: old)
             case .package(let package):
-                isInstalled = await faces.install(package.file(for: link.info), for: draft.screen, cover: cover)
+                isInstalled = await faces.install(package.file(for: link.info), for: draft.screen, cover: cover, over: old)
             }
             guard isInstalled else { return }
             isDone.toggle()
             dismiss()
         }
+    }
+}
+
+// The faces that can give up their place, on a watch that takes no new ones
+struct ReplaceView: View {
+    @Environment(BandControls.self) private var controls
+    @State private var chosen: BandFace?
+    let replace: (BandFace) -> Void
+
+    private var options: [BandFace] { controls.faces.faces?.filter(\.isReplaceable) ?? [] }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: FacesView.columns, spacing: 20) {
+                ForEach(options) { face in
+                    Button { chosen = face } label: { InstalledFace(face: face, isChosen: face == chosen) }.buttonStyle(CardButtonStyle())
+                }
+            }
+            .padding(20)
+        }
+        .overlay {
+            if options.isEmpty {
+                Text("Primero descarga una carátula gratis con Huawei Health").multilineTextAlignment(.center).padding(40)
+            }
+        }
+        .background(Color.backdrop)
+        .navigationTitle("Reemplazar")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(warning, isPresented: Binding { chosen != nil } set: { if !$0 { chosen = nil } }, titleVisibility: .visible, presenting: chosen) { face in
+            Button("Reemplazar", role: .destructive) { replace(face) }
+        }
+    }
+
+    private var warning: String {
+        guard let name = chosen?.name, !name.isEmpty else { return String(localized: "Se borrará de la pulsera.") }
+        return String(localized: "Se borrará «\(name)» de la pulsera.")
     }
 }
 

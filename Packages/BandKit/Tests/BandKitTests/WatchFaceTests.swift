@@ -158,6 +158,88 @@ final class WatchFaceTests: XCTestCase {
         await XCTAssertThrowsAsync({ _ = try await band.session.install(face: self.bytes(10)) { _ in } }) { assertTimeout($0) }
     }
 
+    // MARK: - In the place of another
+
+    func testTheNextVersion() {
+        for (version, next) in [("1.0.0", "1.0.1"), ("1.0.9", "1.0.10"), ("2.99", "2.100"), ("7", "8")] {
+            XCTAssertEqual(WatchFaces.nextVersion(version), next)
+        }
+        for version in ["", "1.0.", "1..0", "1.0.b", "v1.0.0", "1.-2", "1.99999999999999999999"] { XCTAssertNil(WatchFaces.nextVersion(version), version) }
+    }
+
+    func testWhichFacesCanBeReplaced() async throws {
+        func can(_ type: Int, kind: Int = 0) -> Bool { BandFace(id: "1", version: "1.0.0", type: type, kind: kind).isReplaceable }
+        // Also when it is the one in use
+        XCTAssertEqual([0x04, 0x05, 0x0C, 0x0D].map { can($0) }, [true, true, true, true])
+        // Built in, not to be deleted, video, photo, on trial, kaleidoscope, and something unknown
+        for type in [0x00, 0x01, 0x02, 0x03, 0x06, 0x14, 0x24, 0x44, 0x84, 0x104] { XCTAssertFalse(can(type), "\(type)") }
+        XCTAssertFalse(can(0x04, kind: 2))
+        // As the band tells it
+        let band = try await makePairedBand()
+        band.faces = [builtIn, added, FakeBand.Face(id: "3", type: 0x04, kind: 1)]
+        let faces = try await band.session.watchFaces()
+        XCTAssertEqual(faces.map(\.isReplaceable), [false, true, false])
+    }
+
+    func testWhichWatchesOnlyReplace() {
+        func only(_ name: String?, _ firmware: String?) -> Bool { BandInfo(name: name, firmware: firmware).onlyReplacesFaces }
+        XCTAssertTrue(only("HUAWEI WATCH GT 6 Pro-A1B", "6.1.0.117(C00E110R1P2)"))
+        XCTAssertTrue(only("HUAWEI WATCH GT 6 Pro-A1B", "6.1"))
+        XCTAssertTrue(only("HUAWEI WATCH FIT 4-A1B", "6.1.0.117"))
+        XCTAssertTrue(only("HUAWEI WATCH FIT 4-A1B", "6.0.0.32"))
+        XCTAssertFalse(only("HUAWEI WATCH FIT 4-A1B", "6.0.0.31"))
+        XCTAssertFalse(only("HUAWEI WATCH GT 3 SE-A1B", "3.0.0.69(C00M02)"))
+        XCTAssertFalse(only("HUAWEI WATCH 5-A1B", "6.1.0.100"))
+        XCTAssertFalse(only("HUAWEI WATCH Ultimate-A1B", "6.1.0.100"))
+        XCTAssertFalse(only("NOR-B29", "5.0.0.167"))
+        XCTAssertFalse(only("HUAWEI Band 11-A1B", "6.0.0.130"))
+        XCTAssertFalse(only("HUAWEI WATCH GT 6 Pro-A1B", nil))
+        XCTAssertFalse(only(nil, "6.1.0.117"))
+    }
+
+    func testReplacing() async throws {
+        let band = try await makePairedBand()
+        band.faces = [builtIn, FakeBand.Face(id: "5551", version: "1.0.9", type: 0x04, name: "Aurora")]
+        band.wantsNewVersions = true
+        let old = try await band.session.watchFaces()[1]
+        band.forgetMessages()
+        let new = try await band.session.replace(old, with: bytes(5000)) { _ in }
+        XCTAssertEqual([new.id, new.version], ["5551", "1.0.10"])
+        XCTAssertEqual(band.uploaded, bytes(5000))
+        XCTAssertEqual(band.faces.map(\.id), ["1001", "5551"])
+        XCTAssertEqual(band.faces.map { $0.type & 1 }, [0, 1], "on the screen")
+        let asked = try XCTUnwrap(band.received.first)
+        XCTAssertEqual(asked.id, [0x27, 0x03])
+        XCTAssertEqual([asked.tags.text(0x01), asked.tags.text(0x02)], ["5551", "1.0.10"])
+        XCTAssertEqual(asked.tags[0x03], [1])
+        XCTAssertEqual(band.messages(0x28, 0x02).first?.tags.text(0x01), "5551_1.0.10")
+        XCTAssertEqual(band.complaints, [])
+    }
+
+    func testReplacingThatDoesNotGoThrough() async throws {
+        // It says no, or yes without asking for the file
+        for wants in [nil, false] as [Bool?] {
+            let band = try await makePairedBand()
+            band.faces = [builtIn, added]
+            band.wantsNewVersions = wants
+            let old = try await band.session.watchFaces()[1]
+            await XCTAssertThrowsAsync({ _ = try await band.session.replace(old, with: self.bytes(10)) { _ in } }) { assertWatchError($0) }
+            XCTAssertTrue(band.messages(0x28, 0x02).isEmpty)
+            XCTAssertEqual(band.uploaded, [])
+            XCTAssertEqual(band.faces, [builtIn, added])
+        }
+    }
+
+    func testReplacingOneThatCannotBe() async throws {
+        let band = try await makePairedBand()
+        band.faces = [builtIn]
+        band.wantsNewVersions = true
+        let old = try await band.session.watchFaces()[0]
+        band.forgetMessages()
+        await XCTAssertThrowsAsync({ _ = try await band.session.replace(old, with: self.bytes(10)) { _ in } })
+        XCTAssertTrue(band.received.isEmpty)
+    }
+
     // MARK: - Packages
 
     private func package(screen: String = "HWHD07", face: [UInt8] = [1, 2, 3]) -> Data {
@@ -252,7 +334,8 @@ final class WatchFaceTests: XCTestCase {
                     let day = try XCTUnwrap(read.dayBox)
                     let wrong = stride(from: 0, to: shown.count, by: 4).filter { i in
                         let x = i / 4 % screen.width, y = i / 4 / screen.width
-                        return !(day.x - 2..<day.x + day.width + 2 ~= x && day.y..<day.y + day.height + 8 ~= y) && made[i..<i + 3] != shown[i..<i + 3]
+                        guard !(day.x - 2..<day.x + day.width + 2).contains(x) || !(day.y..<day.y + day.height + 8).contains(y) else { return false }
+                        return made[i] != shown[i] || made[i + 1] != shown[i + 1] || made[i + 2] != shown[i + 2]
                     }
                     XCTAssertEqual(wrong.count, 0, "\(what) \(hour):\(minute)")
                 }
@@ -312,11 +395,13 @@ final class WatchFaceTests: XCTestCase {
                 let read = try XCTUnwrap(FaceReader(face(on: screen, layout).file(title: "Foto")))
                 let day = try XCTUnwrap(read.dayBox), what = "\(screen.width) x \(screen.height) \(layout)"
                 for piece in (52...62).flatMap(read.pieces) + [day] {
-                    XCTAssertTrue(piece.x >= 0 && piece.y >= 0 && piece.x + piece.width <= screen.width && piece.y + piece.height <= screen.height, "\(what) \(piece)")
+                    XCTAssertTrue(piece.x >= 0 && piece.y >= 0, "\(what) \(piece)")
+                    XCTAssertTrue(piece.x + piece.width <= screen.width && piece.y + piece.height <= screen.height, "\(what) \(piece)")
                     guard screen.isRound else { continue }
                     // Its farthest corner from the middle, and at least a twentieth of the radius to the edge
                     let middle = Double(screen.width) / 2
-                    let x = max(middle - Double(piece.x), Double(piece.x + piece.width) - middle), y = max(middle - Double(piece.y), Double(piece.y + piece.height) - middle)
+                    let x = max(middle - Double(piece.x), Double(piece.x + piece.width) - middle)
+                    let y = max(middle - Double(piece.y), Double(piece.y + piece.height) - middle)
                     XCTAssertLessThan((x * x + y * y).squareRoot(), middle * 0.95, "\(what) \(piece)")
                 }
                 let weekday = try XCTUnwrap(read.pieces(of: 52).first)
@@ -325,8 +410,9 @@ final class WatchFaceTests: XCTestCase {
                 let digits = try (59...62).map { try XCTUnwrap(read.pieces(of: $0).first) }
                 for (i, digit) in digits.enumerated() {
                     for other in digits[(i + 1)...] + [weekday, day] {
-                        XCTAssertFalse(digit.x < other.x + other.width && other.x < digit.x + digit.width && digit.y < other.y + other.height && other.y < digit.y + digit.height,
-                                       "\(what) \(digit) \(other)")
+                        let isBeside = digit.x + digit.width <= other.x || other.x + other.width <= digit.x
+                        let isAbove = digit.y + digit.height <= other.y || other.y + other.height <= digit.y
+                        XCTAssertTrue(isBeside || isAbove, "\(what) \(digit) \(other)")
                     }
                 }
             }

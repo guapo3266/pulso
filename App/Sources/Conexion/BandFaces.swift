@@ -96,8 +96,7 @@ final class BandFaces {
     func delete(_ face: BandFace) {
         change { [self] session in
             try await session.perform(.delete, on: face)
-            covers[face.id] = nil
-            try? FileManager.default.removeItem(at: Self.folder.appending(path: face.id + ".jpg"))
+            keep(nil, for: face.id)
         }
     }
 
@@ -109,7 +108,7 @@ final class BandFaces {
     }
 
     // True when the band has it
-    func install(_ face: [UInt8], for screen: BandScreen, cover: UIImage?) async -> Bool {
+    func install(_ face: [UInt8], for screen: BandScreen, cover: UIImage?, over old: BandFace?) async -> Bool {
         guard progress == nil else { return false }
         progress = 0
         // Sending stops with the app asleep
@@ -124,9 +123,12 @@ final class BandFaces {
                 await askScreen(session)
                 guard let mine = self.screen else { throw HuaweiSessionError.unsupported("pantalla desconocida") }
                 guard mine == screen else { throw FacePackage.Problem.forAnotherScreen }
-                return try await session.install(face: face) { [weak self] in self?.progress = $0 }
+                let sent: (Double) -> Void = { [weak self] in self?.progress = $0 }
+                if let old { return try await session.replace(old, with: face, progress: sent) }
+                return try await session.install(face: face, progress: sent)
             }
-            if let cover { keep(cover, for: new.id) }
+            // Without a picture, not that of the one that was there either
+            keep(cover, for: new.id)
         } catch FacePackage.Problem.forAnotherScreen {
             problem = Self.anotherScreen
             return false
@@ -142,10 +144,15 @@ final class BandFaces {
         return true
     }
 
-    private func keep(_ cover: UIImage, for id: String) {
+    private func keep(_ cover: UIImage?, for id: String) {
         covers[id] = cover
+        let file = Self.folder.appending(path: id + ".jpg")
+        guard let cover else {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        try? cover.jpegData(compressionQuality: 0.85)?.write(to: Self.folder.appending(path: id + ".jpg"), options: .atomic)
+        try? cover.jpegData(compressionQuality: 0.85)?.write(to: file, options: .atomic)
     }
 
     private static var anotherScreen: String { String(localized: "Es para otra pantalla") }

@@ -8,9 +8,13 @@ struct BandFace: Equatable, Identifiable {
     // Bit 0 in use, bit 1 built in
     var type: Int
     var name = ""
+    // 0 for the ordinary ones: photo, video and the like have a number
+    var kind = 0
 
     var isCurrent: Bool { type & 1 != 0 }
     var isBuiltIn: Bool { type & 2 != 0 }
+    // An ordinary one of Huawei's store: it can be deleted (bit 2), and of the rest only bit 3 may be there
+    var isReplaceable: Bool { type & ~0x09 == 0x04 && kind == 0 }
 }
 
 enum WatchFaces {
@@ -56,8 +60,16 @@ enum WatchFaces {
 
     static func list(_ tlv: HuaweiTLV) -> [BandFace]? {
         tlv.nested(0x81)?.all(0x82).compactMap { face in
-            face.text(0x03).map { BandFace(id: $0, version: face.text(0x04) ?? "", type: face.int(0x05) ?? 0) }
+            face.text(0x03).map { BandFace(id: $0, version: face.text(0x04) ?? "", type: face.int(0x05) ?? 0, kind: face.int(0x07) ?? 0) }
         }
+    }
+
+    // "1.0.9" -> "1.0.10". nil when it is not made of numbers.
+    static func nextVersion(_ version: String) -> String? {
+        var parts = version.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        guard let last = parts.last.flatMap({ Int32($0) }), parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { ("0"..."9").contains($0) } }) else { return nil }
+        parts[parts.count - 1] = String(Int(last) + 1)
+        return parts.joined(separator: ".")
     }
 
     // 200000000 to 299999999: clear of the numbers of Huawei's own store (WristMirror)
@@ -75,6 +87,14 @@ extension BandInfo {
 
     // The WATCH 4, 5 and Ultimate, but not the WATCH GT, FIT or D (WristMirror's notes, by way of HuaSideload)
     var takesWholeFaces: Bool { name?.range(of: "\\bWATCH\\s+(\\d|ULTIMATE)", options: [.regularExpression, .caseInsensitive]) != nil }
+
+    // From firmware 6.0.0.32 on the WATCH GT and FIT take no new faces, only another version of one of the store (WristMirror
+    // and HuaSideload, which proved it on a GT 6 Pro). Bands with as new a firmware do take them.
+    var onlyReplacesFaces: Bool {
+        guard let firmware, name?.range(of: "\\bWATCH\\s+(GT|FIT)", options: [.regularExpression, .caseInsensitive]) != nil else { return false }
+        let numbers = firmware.prefix { $0.isNumber || $0 == "." }.split(separator: ".").compactMap { Int($0) }
+        return !numbers.isEmpty && !numbers.lexicographicallyPrecedes([6, 0, 0, 32])
+    }
 }
 
 extension HuaweiSession {
@@ -114,16 +134,35 @@ extension HuaweiSession {
     func install(face: [UInt8], progress: @escaping (Double) -> Void) async throws -> BandFace {
         let before = (try? await watchFaces()) ?? []
         let id = WatchFaces.freeId(before)
+        // It may list it under another number: then it is the one that was not there
+        let known = Set(before.map(\.id))
+        return try await deliver(face, id: id, version: "1.0.0", progress: progress) { faces in
+            faces.first { $0.id == id } ?? faces.first { !before.isEmpty && !known.contains($0.id) }
+        }
+    }
+
+    // Puts a face in the place of another, as if it were a newer version of it
+    func replace(_ old: BandFace, with face: [UInt8], progress: @escaping (Double) -> Void) async throws -> BandFace {
+        guard old.isReplaceable, let version = WatchFaces.nextVersion(old.version) else { throw HuaweiSessionError.unsupported("reemplazar esa carátula") }
+        let response = try await request(WatchFaces.serviceId, WatchFaces.Command.operation, WatchFaces.operation(.use, old.id, version), label: "Reemplazar carátula")
+        guard WatchFaces.isSuccess(response.resultCode) else {
+            throw HuaweiAuthError.watchError(String(format: "Reemplazar carátula (0x%X)", response.resultCode ?? 0))
+        }
+        // It says whether it wants the file
+        guard response.tlv?.int(0x04) == 1 else { throw HuaweiAuthError.watchError("Reemplazar carátula: no pide el archivo") }
+        return try await deliver(face, id: old.id, version: version, progress: progress) { faces in faces.first { $0.id == old.id && $0.version == version } }
+    }
+
+    // Until `find` has it in the band's list
+    private func deliver(_ face: [UInt8], id: String, version: String, progress: @escaping (Double) -> Void, find: ([BandFace]) -> BandFace?) async throws -> BandFace {
         lastStoredFace = nil
         sentFace = id
-        try await upload(face, name: id + "_1.0.0", type: FileUpload.watchFace, progress: progress)
+        try await upload(face, name: id + "_" + version, type: FileUpload.watchFace, progress: progress)
         // Storing it takes a while. Once it says so the list is right; without a word it is asked now and then.
         for _ in 0..<23 {
             try await pause(4) { self.lastStoredFace != nil }
             guard let faces = try? await watchFaces() else { continue }
-            // It may list it under another number: then it is the one that was not there
-            let known = Set(before.map(\.id))
-            if let new = faces.first(where: { $0.id == id }) ?? faces.first(where: { !before.isEmpty && !known.contains($0.id) }) {
+            if let new = find(faces) {
                 // On the screen right away, which it may have done already
                 if !new.isCurrent { try? await perform(.use, on: new) }
                 return new

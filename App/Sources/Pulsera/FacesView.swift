@@ -15,10 +15,11 @@ struct FacesView: View {
 
     private var faces: BandFaces { controls.faces }
     private var isReady: Bool { link.state == .ready }
+    static let columns = [GridItem(.adaptive(minimum: 96, maximum: 140), spacing: 16)]
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 140), spacing: 16)], spacing: 20) {
+            LazyVGrid(columns: Self.columns, spacing: 20) {
                 ForEach(faces.faces ?? []) { tile($0) }
             }
             .padding(20)
@@ -71,22 +72,8 @@ struct FacesView: View {
     }
 
     private func tile(_ face: BandFace) -> some View {
-        Button { faces.use(face) } label: {
-            FaceFrame(screen: faces.shape, isChosen: face.isCurrent) {
-                if let cover = faces.cover(face) {
-                    Image(uiImage: cover).resizable().scaledToFill()
-                } else {
-                    Text(face.name.isEmpty ? "10\n08" : face.name)
-                        .font(.system(face.name.isEmpty ? .largeTitle : .callout, design: .rounded, weight: .medium))
-                        .foregroundStyle(.white.opacity(face.name.isEmpty ? 0.35 : 0.85))
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.6)
-                        .padding(8)
-                }
-            }
-        }
+        Button { faces.use(face) } label: { InstalledFace(face: face, isChosen: face.isCurrent) }
         .buttonStyle(CardButtonStyle())
-        .accessibilityLabel(face.name.isEmpty ? String(localized: "Carátula") : face.name)
         .accessibilityAddTraits(face.isCurrent ? .isSelected : [])
         .contextMenu {
             Menu("Vista previa", systemImage: "photo") { sources(for: face) }
@@ -95,6 +82,30 @@ struct FacesView: View {
                 Button("Eliminar", systemImage: "trash", role: .destructive) { deleted = face }
             }
         }
+    }
+}
+
+// One that is in the band: its picture, or its name when there is none
+struct InstalledFace: View {
+    @Environment(BandControls.self) private var controls
+    let face: BandFace
+    let isChosen: Bool
+
+    var body: some View {
+        FaceFrame(screen: controls.faces.shape, isChosen: isChosen) {
+            if let cover = controls.faces.cover(face) {
+                Image(uiImage: cover).resizable().scaledToFill()
+            } else {
+                Text(face.name.isEmpty ? "10\n08" : face.name)
+                    .font(.system(face.name.isEmpty ? .largeTitle : .callout, design: .rounded, weight: .medium))
+                    .foregroundStyle(.white.opacity(face.name.isEmpty ? 0.35 : 0.85))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+                    .padding(8)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(face.name.isEmpty ? String(localized: "Carátula") : face.name)
     }
 }
 
