@@ -56,12 +56,19 @@ struct PhotoFace: Equatable {
 
     // Where digits of this height begin when their left side is at `left`
     private func top(of height: CGFloat, from left: CGFloat) -> CGFloat {
-        guard screen.isRound else { return layout == .bottom ? CGFloat(screen.height) - (32 * scale).rounded() - height : (42 * scale).rounded() }
+        guard screen.isRound else {
+            let edge = ((layout == .bottom ? 32 : 42) * scale).rounded()
+            return layout == .bottom ? CGFloat(screen.height) - edge - height : edge
+        }
         let radius = CGFloat(screen.width) / 2
         // How far above or below the middle it can go without coming too close to the edge
-        func reach(_ left: CGFloat) -> CGFloat { max(0, pow(radius * 0.92, 2) - pow(radius - left, 2)).squareRoot() }
+        func reach(_ left: CGFloat) -> CGFloat {
+            let most = radius * 0.92, half = radius - left
+            return max(0, most * most - half * half).squareRoot()
+        }
         if layout == .bottom { return (radius + reach(left) - height).rounded(.down) }
-        let highest = max(radius - reach(left), radius - reach(min(dateSpan.minX, 2 * radius - dateSpan.maxX)) + date.rise + date.gap)
+        let dateLeft = min(dateSpan.minX, 2 * radius - dateSpan.maxX)
+        let highest = max(radius - reach(left), radius - reach(dateLeft) + date.rise + date.gap)
         return (layout == .tall ? max(highest, radius - height / 2) : highest).rounded(.up)
     }
 
@@ -164,7 +171,9 @@ struct PhotoFace: Equatable {
         let colors = [0.5, 0.5, 0].map { CGColor(srgbRed: shade, green: shade, blue: shade, alpha: $0) }
         let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: [0, 0.45, 1])!
         let isBottom = layout == .bottom
-        let depth = isBottom ? shown.maxY - cells[0].minY + 78 * scale : (cells.last?.maxY ?? 0) + (layout == .tall ? 60 : 68) * scale
+        let digits: CGFloat = isBottom ? shown.maxY - cells[0].minY : cells[cells.count - 1].maxY
+        let beyond: CGFloat = isBottom ? 78 : layout == .tall ? 60 : 68
+        let depth = digits + beyond * scale
         context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: isBottom ? shown.maxY : 0),
                                    end: CGPoint(x: 0, y: isBottom ? shown.maxY - depth : depth), options: [])
     }
