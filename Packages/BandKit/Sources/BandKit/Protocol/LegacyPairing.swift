@@ -33,7 +33,7 @@ struct MACAddress: Equatable {
 
     var text: String { bytes.map { String(format: "%02X", $0) }.joined(separator: ":") }
 
-    // 9C:56:36:D0:CC:B8, 9c5636d0ccb8, 9C-56-36-D0-CC-B8
+    // 02:5E:10:9A:CC:B8, 025e109accb8, 02-5E-10-9A-CC-B8
     init?(_ text: String) {
         let digits = text.filter { !$0.isWhitespace && $0 != ":" && $0 != "-" }
         guard digits.count == 12, digits.allSatisfy({ $0.isASCII && $0.isHexDigit }), let bytes = [UInt8](hex: digits) else { return nil }

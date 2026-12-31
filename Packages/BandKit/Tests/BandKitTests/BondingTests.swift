@@ -305,16 +305,16 @@ final class BondingTests: XCTestCase {
     }
 
     func testAnAddressHoweverItIsWritten() {
-        for text in ["9C:56:36:D0:CC:B8", "9c5636d0ccb8", " 9C-56-36-d0-CC-B8\n", "9c 56 36 d0 cc b8"] {
-            XCTAssertEqual(MACAddress(text)?.text, "9C:56:36:D0:CC:B8", text)
+        for text in ["02:5E:10:9A:CC:B8", "025e109accb8", " 02-5E-10-9a-CC-B8\n", "02 5e 10 9a cc b8"] {
+            XCTAssertEqual(MACAddress(text)?.text, "02:5E:10:9A:CC:B8", text)
         }
-        for text in ["", "9C:56:36:D0:CC", "9C:56:36:D0:CC:B8:00", "9C:56:36:D0:CC:BG", "+C:56:36:D0:CC:B8", "９C5636D0CCB8", "9C.56.36.D0.CC.B8"] {
+        for text in ["", "02:5E:10:9A:CC", "02:5E:10:9A:CC:B8:00", "02:5E:10:9A:CC:BG", "+2:5E:10:9A:CC:B8", "０25E109ACCB8", "02.5E.10.9A.CC.B8"] {
             XCTAssertNil(MACAddress(text), text)
         }
     }
 
     func testAnAddressIsToldByTheEndOfTheName() {
-        let address = Wire.bytes("9C5636D0CCB8")
+        let address = Wire.bytes("025E109ACCB8")
         let name = "HUAWEI WATCH GT-CB8"
         XCTAssertEqual(MACAddress(advertised: [0x7D, 0x02, 0x01] + address + [0xFF], name: name)?.bytes, address)
         XCTAssertEqual(MACAddress(advertised: [0x7D, 0x02] + address.reversed(), name: name)?.bytes, address)
