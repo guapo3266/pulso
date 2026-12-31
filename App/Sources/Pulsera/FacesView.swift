@@ -101,6 +101,8 @@ struct InstalledFace: View {
                     .foregroundStyle(.white.opacity(face.name.isEmpty ? 0.35 : 0.85))
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.6)
+                    // Part of the picture, which does not grow: larger letters would break the words
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .padding(8)
             }
         }
