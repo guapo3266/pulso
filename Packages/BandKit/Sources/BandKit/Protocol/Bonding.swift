@@ -9,6 +9,8 @@ struct Bond: Codable, Equatable {
     var pin: [UInt8]?           // HiChain Lite only
     var secret = HCrypto.random(16)
     var isProven = false
+    // A legacy watch has said in a later connection that it has the key
+    var wasRecognized = false
 }
 
 enum Bonding {

@@ -151,6 +151,10 @@ final class BondingTests: XCTestCase {
         for link in Self.older {
             let band = makeOlder(link)
             try await pair(band)
+            // The legacy one says now that it has it
+            band.reconnect()
+            try await pair(band)
+            XCTAssertEqual(band.identity.bond(for: "band")?.wasRecognized, link.isLegacy)
             band.reconnect()
             band.forgetMessages()
             let old = band.key
@@ -169,6 +173,44 @@ final class BondingTests: XCTestCase {
             XCTAssertNotEqual(band.key, old)
             XCTAssertEqual(band.identity.bond(for: "band")?.secret, band.key)
             XCTAssertEqual(band.complaints, [])
+        }
+    }
+
+    func testAWatchThatNeverSaysItHasTheKeyGetsItAgain() async throws {
+        for link in [FakeBand.Link.legacy, .legacyGCM] {
+            let band = makeOlder(link)
+            band.neverSaysBonded = true
+            try await pair(band)
+            let key = band.key
+            for _ in 0..<2 {
+                band.reconnect()
+                band.forgetMessages()
+                try await pair(band)
+                XCTAssertEqual(ids(band), [0x01, 0x13, 0x0F, 0x0E, 0x08])
+                XCTAssertEqual(band.stages, [.negotiating, .authenticating])
+                XCTAssertEqual(band.key, key)
+                XCTAssertEqual(band.identity.bond(for: "band")?.wasRecognized, false)
+            }
+            XCTAssertEqual(band.complaints, [])
+        }
+    }
+
+    func testAKeyThatCannotBeGivenAgainMeansPairingReplaced() async throws {
+        for badKey in FakeBand.BadKey.allCases where badKey != .hangsUp {
+            let band = makeOlder(.legacy, timeScale: 0.02)
+            band.neverSaysBonded = true
+            band.badKey = badKey
+            try await pair(band)
+            band.reconnect()
+            band.identity.setMAC(MACAddress("02:5E:10:9B:C4:7B")!, for: "band")
+            await XCTAssertThrowsAsync({ try await pair(band) }) { assertPairingReplaced($0) }
+            XCTAssertFalse(band.session.isPaired)
+
+            band.reconnect()
+            band.forgetMessages()
+            band.identity.forgetMAC(for: "band")
+            await XCTAssertThrowsAsync({ try await pair(band) }) { assertPairingReplaced($0) }
+            XCTAssertEqual(ids(band), [0x01, 0x13, 0x0F])
         }
     }
 

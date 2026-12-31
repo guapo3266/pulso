@@ -80,6 +80,7 @@ final class FakeBand {
     var authAlgorithm: UInt8 = 0
     var pinInside = FakeBand.pin
     var badKey = BadKey.refuses
+    var neverSaysBonded = false
     // The number in the last IV that it was sent
     var ivCount: UInt32 = 0x0102_0304
 
@@ -703,7 +704,7 @@ final class FakeBand {
             || mac.range(of: "^FF:FF:FF(:[0-9A-F]{2}){3}$", options: .regularExpression) == nil
             || !mac.replacingOccurrences(of: ":", with: "").hasSuffix(tags.text(0x03) ?? "-") { complaints.append("bond parameters") }
         phoneSerial = tags[0x03]
-        let isKnown = key != nil && bondedSerial == phoneSerial
+        let isKnown = key != nil && bondedSerial == phoneSerial && !neverSaysBonded
         sendPlain(0x01, 0x0F, Wire.tlv([0x01: [isKnown ? 1 : 0], 0x09: Wire.be(Int(ivCount), 4)]))
         // Gadgetbridge goes straight on from here
         if isKnown, link.isLegacy { sessionKey = key }

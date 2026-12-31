@@ -55,10 +55,10 @@ struct MACAddress: Equatable {
 }
 
 extension HuaweiSession {
-    // Auth -> BondParams -> Bond, only while the watch does not have the key
+    // Auth -> BondParams -> Bond, unless the watch says that it has the key
     func pairLegacy(band: String, link: LinkInfo) async throws {
         log(.info, "Emparejamiento sin HiChain")
-        let bond = identity.bond(for: band) ?? Bond()
+        var bond = identity.bond(for: band) ?? Bond()
         let mac = identity.mac(for: band) ?? advertisedMAC
         if let mac { onSecret?(mac.text) }
         guard bond.isProven || mac != nil else { throw HuaweiSessionError.needsMAC(isWrong: false) }
@@ -70,8 +70,17 @@ extension HuaweiSession {
         if bond.isProven { onPairingStage?(.authenticating) }
         let (isBonded, count) = try await bondParameters()
         if bond.isProven {
-            guard isBonded else { throw HuaweiAuthError.pairingReplaced("vínculo") }
-            return try await openChannel(bond, count: count, for: band)
+            if isBonded {
+                if !bond.wasRecognized {
+                    bond.wasRecognized = true
+                    _ = identity.setBond(bond, for: band)
+                }
+                return try await openChannel(bond, count: count, for: band)
+            }
+            // One that used to say it has lost the key: another app may have the watch now. One that never did may just not
+            // tell, and gets the same key again.
+            guard !bond.wasRecognized, let mac else { throw HuaweiAuthError.pairingReplaced("vínculo") }
+            return try await openChannel(bond, count: count, for: band, wrappingKey: LegacyPairing.wrappingKey(mac: mac, authVersion: link.authVersion))
         }
 
         guard let mac else { throw HuaweiSessionError.needsMAC(isWrong: false) }
