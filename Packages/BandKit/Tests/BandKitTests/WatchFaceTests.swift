@@ -197,6 +197,22 @@ final class WatchFaceTests: XCTestCase {
         XCTAssertFalse(only(nil, "6.1.0.117"))
     }
 
+    // A real Band 10 gives its model number for a name
+    func testWatchesThatOnlyTellTheirNameOverBluetooth() {
+        func info(_ name: String, _ bluetooth: String) -> BandInfo {
+            BandInfo(model: name, name: name, firmware: "6.1.0.117", advertised: BandInfo.advertised(bluetooth))
+        }
+        let round = info("ABC-B19", "HUAWEI WATCH GT 6 Pro-A1B")
+        XCTAssertTrue(round.onlyReplacesFaces)
+        XCTAssertFalse(round.takesWholeFaces)
+        XCTAssertEqual(round.title, "HUAWEI WATCH GT 6 Pro")
+        XCTAssertTrue(info("ABC-B19", "HUAWEI WATCH 5-0F3").takesWholeFaces)
+        let band = info("NOR-B29", "HUAWEI Band 10-A1B")
+        XCTAssertFalse(band.onlyReplacesFaces || band.takesWholeFaces)
+        XCTAssertEqual(band.title, "HUAWEI Band 10")
+        XCTAssertEqual(BandInfo(name: "HUAWEI Band 9").title, "HUAWEI Band 9")
+    }
+
     func testReplacing() async throws {
         let band = try await makePairedBand()
         band.faces = [builtIn, FakeBand.Face(id: "5551", version: "1.0.9", type: 0x04, name: "Aurora")]

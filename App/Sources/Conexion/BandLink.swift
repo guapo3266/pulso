@@ -564,7 +564,10 @@ final class BandLink: NSObject {
             let setup = try await session.setUp(bandName: peripheral?.name ?? "", account: account, known: capabilities)
             try checkConnection()
             sentOffset = setup.failed.contains(SetupResult.time) ? nil : offset
-            if let info = setup.info { save(info) }
+            if var info = setup.info {
+                info.advertised = BandInfo.advertised(peripheral?.name)
+                save(info)
+            }
             if let battery = setup.battery { save(battery: battery) }
             if let told = setup.capabilities, !told.expanded.isEmpty || capabilities == nil { save(told) }
             accountRejected = setup.refused.contains(SetupResult.account)

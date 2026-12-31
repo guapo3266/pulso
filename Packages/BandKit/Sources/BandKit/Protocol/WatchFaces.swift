@@ -86,14 +86,18 @@ extension BandInfo {
     var isBand10: Bool { model?.hasPrefix("NOR-B") == true }
 
     // The WATCH 4, 5 and Ultimate, but not the WATCH GT, FIT or D (WristMirror's notes, by way of HuaSideload)
-    var takesWholeFaces: Bool { name?.range(of: "\\bWATCH\\s+(\\d|ULTIMATE)", options: [.regularExpression, .caseInsensitive]) != nil }
+    var takesWholeFaces: Bool { isWatch("\\d|ULTIMATE") }
 
     // From firmware 6.0.0.32 on the WATCH GT and FIT take no new faces, only another version of one of the store (WristMirror
     // and HuaSideload, which proved it on a GT 6 Pro). Bands with as new a firmware do take them.
     var onlyReplacesFaces: Bool {
-        guard let firmware, name?.range(of: "\\bWATCH\\s+(GT|FIT)", options: [.regularExpression, .caseInsensitive]) != nil else { return false }
+        guard let firmware, isWatch("GT|FIT") else { return false }
         let numbers = firmware.prefix { $0.isNumber || $0 == "." }.split(separator: ".").compactMap { Int($0) }
         return !numbers.isEmpty && !numbers.lexicographicallyPrecedes([6, 0, 0, 32])
+    }
+
+    private func isWatch(_ kind: String) -> Bool {
+        [name, advertised].contains { $0?.range(of: "\\bWATCH\\s+(\(kind))", options: [.regularExpression, .caseInsensitive]) != nil }
     }
 }
 

@@ -7,9 +7,16 @@ struct BandInfo: Codable, Equatable {
     var name: String?
     var firmware: String?
     var serial: String?
+    // What it is called over Bluetooth: "HUAWEI WATCH GT 4"
+    var advertised: String?
 
-    // It gives its model number for a name
-    var title: String? { name.map { $0.hasPrefix("NOR-B") ? "HUAWEI Band 10" : $0 } }
+    // A Band 10 gives its model number for a name, and others may too
+    var title: String? { name?.hasPrefix("NOR-B") == true ? "HUAWEI Band 10" : advertised ?? name }
+
+    // Without the end of its address, "-1A2"
+    static func advertised(_ name: String?) -> String? {
+        name?.replacingOccurrences(of: "-[0-9A-F]{3}$", with: "", options: [.regularExpression, .caseInsensitive])
+    }
 }
 
 extension HuaweiSession {
