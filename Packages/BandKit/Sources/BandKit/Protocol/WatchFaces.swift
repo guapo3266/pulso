@@ -17,6 +17,7 @@ enum WatchFaces {
     static let serviceId: UInt8 = 0x27
 
     enum Command {
+        static let screen: UInt8 = 0x01
         static let list: UInt8 = 0x02
         static let operation: UInt8 = 0x03
         static let stored: UInt8 = 0x05
@@ -44,6 +45,12 @@ enum WatchFaces {
     static func operation(_ operation: Operation, _ id: String, _ version: String) -> HuaweiTLV { name(id, version).with(0x03, [operation.rawValue]) }
     static func name(_ id: String, _ version: String) -> HuaweiTLV { HuaweiTLV().with(0x01, Array(id.utf8)).with(0x02, Array(version.utf8)) }
 
+    // nil when it makes no sense
+    static func screen(_ tlv: HuaweiTLV) -> BandScreen? {
+        guard let width = tlv.int(0x02), let height = tlv.int(0x03), (1...2000).contains(width), (1...2000).contains(height) else { return nil }
+        return BandScreen(width: width, height: height)
+    }
+
     // Only 0x7F other than these is a refusal: here success is mostly 0
     static func isSuccess(_ code: Int?) -> Bool { code == nil || code == 0 || code == HuaweiPacket.resultSuccess }
 
@@ -63,7 +70,22 @@ enum WatchFaces {
     }
 }
 
+extension BandInfo {
+    var isBand10: Bool { model?.hasPrefix("NOR-B") == true }
+
+    // The WATCH 4, 5 and Ultimate, but not the WATCH GT, FIT or D (WristMirror's notes, by way of HuaSideload)
+    var takesWholeFaces: Bool { name?.range(of: "\\bWATCH\\s+(\\d|ULTIMATE)", options: [.regularExpression, .caseInsensitive]) != nil }
+}
+
 extension HuaweiSession {
+    func faceScreen() async throws -> BandScreen {
+        let asked: [UInt8] = [0x01, 0x02, 0x03, 0x04, 0x05, 0x0E, 0x0F]
+        let response = try await request(WatchFaces.serviceId, WatchFaces.Command.screen, asked.reduce(HuaweiTLV()) { $0.with($1) }, label: "Pantalla", timeout: 5)
+        guard let screen = response.tlv.flatMap(WatchFaces.screen) else { throw HuaweiAuthError.unexpected("pantalla") }
+        noteOnce("Pantalla de \(screen.width) × \(screen.height) (\(screen.code ?? "desconocida"))")
+        return screen
+    }
+
     func watchFaces() async throws -> [BandFace] {
         // 06 = 3: "overseas non-test" in Gadgetbridge
         let response = try await request(WatchFaces.serviceId, WatchFaces.Command.list, HuaweiTLV().with(0x01).with(0x06, [0x03]), label: "Carátulas")

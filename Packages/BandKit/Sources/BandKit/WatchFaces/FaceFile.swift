@@ -1,7 +1,8 @@
 import Foundation
 
-// The binary of a Band 9 or 10 watch face: a description (protobuf) and its images, numbered from "001".
-// The format is the one FORMAT.md describes in band9-watchface-generator (MIT, © its authors).
+// The binary of a watch face: a description (protobuf) and its images, numbered from "001".
+// The format is the one FORMAT.md describes in band9-watchface-generator (MIT, © its authors) for a Band 9 or 10. The faces of
+// round watches have the same.
 enum FaceFile {
     // Opaque pixels as they are on the screen: red, green, blue, alpha
     struct Picture: Equatable {
@@ -61,10 +62,10 @@ enum FaceFile {
         return Message().with(1, index).with(2, 2).with(5, body)
     }
 
-    // A value the band writes with its own font (146), from the left
-    static func text(_ index: Int, x: Int, y: Int, width: Int, height: Int, value: Int, color: [UInt8], mode: Mode) -> Message {
+    // A value the band writes with one of its own fonts. `align`: 0 from the left, 1 in the middle.
+    static func text(_ index: Int, x: Int, y: Int, width: Int, height: Int, font: Int, align: Int, value: Int, color: [UInt8], mode: Mode) -> Message {
         let paint = (color + [255]).enumerated().reduce(Message()) { $0.with($1.offset + 1, Int($1.element)) }
-        let body = Message().with(1, box(x, y, width, height)).with(2, paint).with(3, 146).with(4, 0).with(5, value).with(7, mode.rawValue)
+        let body = Message().with(1, box(x, y, width, height)).with(2, paint).with(3, font).with(4, align).with(5, value).with(7, mode.rawValue)
         return Message().with(1, index).with(2, 0).with(3, body)
     }
 
@@ -76,8 +77,8 @@ enum FaceFile {
         containers.reduce(layers.reduce(Message().with(1, label).with(2, 0)) { $0.with(5, $1) }) { $0.with(8, $1) }
     }
 
-    static func make(title: String, elements: [Message], pictures: [Picture]) -> [UInt8] {
-        let description = elements.reduce(Message()) { $0.with(1, $1) }.with(2, title).with(3, title).with(4, "HWHD07").bytes
+    static func make(title: String, screen: String, elements: [Message], pictures: [Picture]) -> [UInt8] {
+        let description = elements.reduce(Message()) { $0.with(1, $1) }.with(2, title).with(3, title).with(4, screen).bytes
         var body: [UInt8] = [0x55, 0x55, 0x55, 0x55, 1, 0, 0, 1], table: [UInt8] = []
         for picture in pictures {
             let packed = pack(picture)

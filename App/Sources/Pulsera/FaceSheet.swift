@@ -22,10 +22,10 @@ struct FaceSheet: View {
         switch draft.content {
         case .photo(let photo):
             cover = nil
-            _place = State(initialValue: PhotoPlace(photo))
+            _place = State(initialValue: PhotoPlace(photo, on: draft.screen))
         case .package(let package):
             cover = BandFaces.cover(package)
-            _place = State(initialValue: PhotoPlace(nil))
+            _place = State(initialValue: PhotoPlace(nil, on: draft.screen))
         }
     }
 
@@ -34,7 +34,7 @@ struct FaceSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                FaceFrame { picture }
+                FaceFrame(screen: draft.screen) { picture }
                     .overlay {
                         if let progress = faces.progress { InstallProgress(progress: progress) }
                     }
@@ -106,7 +106,7 @@ struct FaceSheet: View {
         HStack(spacing: 16) {
             ForEach(PhotoFace.Layout.allCases) { option in
                 Button { layout = option } label: {
-                    FaceFrame(isChosen: option == layout) {
+                    FaceFrame(screen: draft.screen, isChosen: option == layout) {
                         FacePicture(face: face(photo, option, at: start ?? place), scale: 1).equatable()
                     }
                 }
@@ -124,7 +124,7 @@ struct FaceSheet: View {
     }
 
     private func face(_ photo: CGImage, _ layout: PhotoFace.Layout, at place: PhotoPlace) -> PhotoFace {
-        PhotoFace(photo: photo, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
+        PhotoFace(photo: photo, screen: draft.screen, area: place.area, layout: layout, ink: PhotoFace.Ink(ink), weekdays: Weekday.fromMonday)
     }
 
     private func save(_ photo: CGImage, for face: BandFace) {
@@ -139,10 +139,10 @@ struct FaceSheet: View {
             switch draft.content {
             case .photo(let photo):
                 let face = face(photo, layout, at: place)
-                let cover = UIImage(cgImage: face.preview(scale: 2))
-                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), cover: cover)
+                let cover = UIImage(cgImage: face.preview(scale: 2 * draft.screen.detail))
+                isInstalled = await faces.install(face.file(title: String(localized: "Foto")), for: draft.screen, cover: cover)
             case .package(let package):
-                isInstalled = await faces.install(package.face, cover: cover)
+                isInstalled = await faces.install(package.file(for: link.info), for: draft.screen, cover: cover)
             }
             guard isInstalled else { return }
             isDone.toggle()
@@ -156,7 +156,7 @@ private struct FacePicture: View, Equatable {
     let face: PhotoFace
     let scale: CGFloat
 
-    var body: some View { Image(decorative: face.preview(.now, scale: scale), scale: 1).resizable() }
+    var body: some View { Image(decorative: face.preview(.now, scale: scale * face.screen.detail), scale: 1).resizable() }
 }
 
 private struct InstallProgress: View {
@@ -186,15 +186,17 @@ struct PhotoPlace: Equatable {
     private var size = CGSize(width: 1, height: 1)
     private var centre = CGPoint(x: 0.5, y: 0.5)
     private var zoom: CGFloat = 1
+    // The width of the screen, for a height of 1
+    private let shape: CGFloat
 
-    init(_ photo: CGImage?) {
+    init(_ photo: CGImage?, on screen: BandScreen) {
+        shape = CGFloat(screen.width) / CGFloat(screen.height)
         guard let photo else { return }
         size = CGSize(width: photo.width, height: photo.height)
         centre = CGPoint(x: size.width / 2, y: size.height / 2)
     }
 
     var area: CGRect {
-        let shape = CGFloat(PhotoFace.width) / CGFloat(PhotoFace.height)
         let height = min(size.height, size.width / shape) / zoom
         let width = height * shape
         return CGRect(x: min(max(0, centre.x - width / 2), size.width - width), y: min(max(0, centre.y - height / 2), size.height - height), width: width, height: height)

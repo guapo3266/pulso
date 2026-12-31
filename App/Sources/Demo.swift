@@ -55,13 +55,18 @@ struct Demo {
         if name.hasPrefix("caratula") { showFaces() }
     }
 
+    // Of a watch, or of the band
+    private var shape: BandScreen { name.contains("redonda") ? BandScreen(width: 466, height: 466) : .band10 }
+
     private func showFaces() {
+        let width = 900 * shape.width / shape.height
         let drawn = PhotoFace.Layout.allCases.enumerated().map { i, layout in
             (BandFace(id: "20000000\(i)", version: "1.0.0", type: i == 0 ? 5 : 4),
-             UIImage(cgImage: PhotoFace(photo: Self.photo, area: CGRect(x: 100 + i * 120, y: 0, width: 474, height: 900), layout: layout, weekdays: Weekday.fromMonday).preview(scale: 2)))
+             UIImage(cgImage: PhotoFace(photo: Self.photo, screen: shape, area: CGRect(x: min(100 + i * 120, 1000 - width), y: 0, width: width, height: 900),
+                                        layout: layout, weekdays: Weekday.fromMonday).preview(scale: 2 * shape.detail)))
         }
         model.controls.faces.demo(drawn.map(\.0) + [BandFace(id: "1001", version: "1.0.0", type: 2, name: "Aurora"), BandFace(id: "1002", version: "1.0.0", type: 2)],
-                                  covers: Dictionary(uniqueKeysWithValues: drawn.map { ($0.0.id, $0.1) }))
+                                  covers: Dictionary(uniqueKeysWithValues: drawn.map { ($0.0.id, $0.1) }), screen: shape)
         if name == "caratula-instalando" { model.controls.faces.demoProgress(0.62) }
     }
 
@@ -108,10 +113,9 @@ struct Demo {
         case "ajustes", "ajustes-nuevos": NavigationStack { BandSettingsView() }
         case "alarmas", "alarmas-vacia": NavigationStack { AlarmsView() }
         case "alarma": AlarmEditor(alarm: Self.alarms[0])
-        case "caratulas": NavigationStack { FacesView() }
-        case "caratula-foto": FaceSheet(draft: .init(content: .photo(Self.photo)))
-        case "caratula-instalando": FaceSheet(draft: .init(content: .photo(Self.photo)))
-        case "caratula-vista": FaceSheet(draft: .init(content: .photo(Self.photo), pictured: BandFace(id: "1002", version: "1.0.0", type: 2)))
+        case "caratulas", "caratulas-redondas": NavigationStack { FacesView() }
+        case "caratula-foto", "caratula-redonda", "caratula-instalando": FaceSheet(draft: .init(content: .photo(Self.photo), screen: shape))
+        case "caratula-vista": FaceSheet(draft: .init(content: .photo(Self.photo), screen: shape, pictured: BandFace(id: "1002", version: "1.0.0", type: 2)))
         case "entrenamientos": NavigationStack { WorkoutsView() }
         case "entrenamiento": NavigationStack { WorkoutView(workout: DemoData.workouts()[0]) }
         case "registro": NavigationStack { TechnicalLogView() }

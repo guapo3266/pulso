@@ -14,6 +14,7 @@ final class BandFaces {
 
         let id = UUID()
         let content: Content
+        let screen: BandScreen
         // The one in the band it will be the picture of, when it is not to be installed
         var pictured: BandFace?
     }
@@ -30,20 +31,45 @@ final class BandFaces {
     // or were chosen here
     private var covers: [String: UIImage] = [:]
     private static let folder = URL.applicationSupportDirectory.appending(path: "caratulas")
+    // By the model of the band, so that one never gets another's. Kept, for the pictures to have their shape from the start.
+    private var screens: [String: BandScreen] = [:]
+    private static let screensKey = "faceScreens"
 
-    init(link: BandLink) { self.link = link }
+    init(link: BandLink) {
+        self.link = link
+        screens = UserDefaults.standard.data(forKey: Self.screensKey).flatMap { try? JSONDecoder().decode([String: BandScreen].self, from: $0) } ?? [:]
+    }
 
 #if DEBUG
-    func demo(_ faces: [BandFace], covers: [String: UIImage]) {
+    func demo(_ faces: [BandFace], covers: [String: UIImage], screen: BandScreen) {
         self.faces = faces
         self.covers = covers
+        if let model = link.info?.model { screens[model] = screen }
     }
 
     func demoProgress(_ progress: Double) { self.progress = progress }
 #endif
 
+    // nil when it is not known: nothing goes there
+    var screen: BandScreen? {
+        guard let band = link.info else { return nil }
+        return band.model.flatMap { screens[$0] } ?? (band.isBand10 ? .band10 : nil)
+    }
+
+    // What to draw even so
+    var shape: BandScreen { screen ?? .band10 }
+
+    private func askScreen(_ session: HuaweiSession) async {
+        guard let model = link.info?.model, screens[model] == nil, let told = try? await session.faceScreen() else { return }
+        screens[model] = told
+        UserDefaults.standard.set(try? JSONEncoder().encode(screens), forKey: Self.screensKey)
+    }
+
     func load() async {
-        guard progress == nil, let read = try? await link.perform({ try await $0.watchFaces() }) else { return }
+        guard progress == nil, let read = try? await link.perform({ session in
+            await askScreen(session)
+            return try await session.watchFaces()
+        }) else { return }
         for face in read where covers[face.id] == nil {
             covers[face.id] = UIImage(contentsOfFile: Self.folder.appending(path: face.id + ".jpg").path)
         }
@@ -55,7 +81,8 @@ final class BandFaces {
     // The chosen part of a photo, as big as it will be shown
     func setCover(_ photo: CGImage, area: CGRect, for face: BandFace) {
         guard let part = photo.cropping(to: area) else { return }
-        let size = CGSize(width: PhotoFace.width * 2, height: PhotoFace.height * 2)
+        let scale = 2 * shape.detail
+        let size = CGSize(width: (CGFloat(shape.width) * scale).rounded(), height: (CGFloat(shape.height) * scale).rounded())
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         keep(UIGraphicsImageRenderer(size: size, format: format).image { _ in UIImage(cgImage: part).draw(in: CGRect(origin: .zero, size: size)) }, for: face.id)
@@ -82,7 +109,7 @@ final class BandFaces {
     }
 
     // True when the band has it
-    func install(_ face: [UInt8], cover: UIImage?) async -> Bool {
+    func install(_ face: [UInt8], for screen: BandScreen, cover: UIImage?) async -> Bool {
         guard progress == nil else { return false }
         progress = 0
         // Sending stops with the app asleep
@@ -92,10 +119,17 @@ final class BandFaces {
             progress = nil
         }
         do {
-            let new = try await link.performAlone("Carátula") { session in
-                try await session.install(face: face) { [weak self] in self?.progress = $0 }
+            let new = try await link.performAlone("Carátula") { [self] session in
+                // A file can be opened before the band has told which screen it has
+                await askScreen(session)
+                guard let mine = self.screen else { throw HuaweiSessionError.unsupported("pantalla desconocida") }
+                guard mine == screen else { throw FacePackage.Problem.forAnotherScreen }
+                return try await session.install(face: face) { [weak self] in self?.progress = $0 }
             }
             if let cover { keep(cover, for: new.id) }
+        } catch FacePackage.Problem.forAnotherScreen {
+            problem = Self.anotherScreen
+            return false
         } catch let error as FileUpload.Problem {
             problem = "\(error)"
             return false
@@ -114,6 +148,8 @@ final class BandFaces {
         try? cover.jpegData(compressionQuality: 0.85)?.write(to: Self.folder.appending(path: id + ".jpg"), options: .atomic)
     }
 
+    private static var anotherScreen: String { String(localized: "Es para otra pantalla") }
+
     // MARK: - What to install, or the picture of one that already is
 
     // `isCopy`: nobody else takes it away
@@ -129,13 +165,15 @@ final class BandFaces {
                     return try FacePackage(Data(contentsOf: url, atMost: FacePackage.largestFile))
                 }.value
                 guard progress == nil else { return }
+                // Without knowing the band's it is looked at again before it goes there
+                if let screen, screen != package.screen { throw FacePackage.Problem.forAnotherScreen }
                 if let face {
                     if let cover = Self.cover(package) { keep(cover, for: face.id) } else { problem = String(localized: "No trae imagen") }
                 } else {
-                    draft = Draft(content: .package(package))
+                    draft = Draft(content: .package(package), screen: package.screen)
                 }
             } catch FacePackage.Problem.forAnotherScreen {
-                problem = String(localized: "Es para otra pantalla")
+                problem = Self.anotherScreen
             } catch is FacePackage.Problem, is Data.TooBig {
                 problem = String(localized: "No es una carátula")
             } catch {
@@ -150,7 +188,7 @@ final class BandFaces {
             problem = String(localized: "No se pudo abrir la foto")
             return
         }
-        draft = Draft(content: .photo(image), pictured: face)
+        draft = Draft(content: .photo(image), screen: shape, pictured: face)
     }
 
     static func cover(_ package: FacePackage) -> UIImage? { package.cover.flatMap { picture($0, largest: 960) }.map(UIImage.init(cgImage:)) }
@@ -161,6 +199,11 @@ final class BandFaces {
                        kCGImageSourceThumbnailMaxPixelSize: largest] as CFDictionary
         return CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options) }
     }
+}
+
+extension BandScreen {
+    // For a picture of it with as many pixels as one of a Band 10
+    var detail: CGFloat { (CGFloat(Self.band10.width * Self.band10.height) / CGFloat(width * height)).squareRoot() }
 }
 
 extension Data {

@@ -136,6 +136,8 @@ final class FakeBand {
     }
 
     var faces: [Face] = []
+    // nil: it does not tell
+    var screen: (width: Int, height: Int)? = (194, 368)
     // What it lists a new face as, when not by the name it came with
     var renamesFacesTo: String?
     // Says nothing when it has stored one; what it would have said
@@ -422,6 +424,9 @@ final class FakeBand {
             guard let index = box.number(tag), packets.indices.contains(index), message.command == 0x0C || box[0x07] == [] else { return complaints.append("no such packet") }
             send(0x17, message.command, Wire.tlv([0x81: id + Wire.tlv([tag: Wire.be(index, 2)]) + packets[index]]))
 
+        case (0x27, 0x01):
+            guard let screen else { return }
+            send(0x27, 0x01, Wire.tlv([0x01: Array("2.4".utf8), 0x02: Wire.be(screen.width, 2), 0x03: Wire.be(screen.height, 2), 0x04: [1], 0x05: [1]]))
         case (0x27, 0x02):
             let list = faces.reduce([UInt8]()) { list, face in
                 list + Wire.tlv([0x82: Wire.tlv([0x03: Array(face.id.utf8), 0x04: Array(face.version.utf8), 0x05: [UInt8(face.type)]])])
