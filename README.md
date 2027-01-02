@@ -1,6 +1,6 @@
 # Pulso
 
-**[pulso.calaco.dev](https://pulso.calaco.dev/)**
+**[pulso.calaco.dev](https://pulso.calaco.dev/)**: cómo se ve y [cómo se instala](https://pulso.calaco.dev/#instalar), paso a paso.
 
 La HUAWEI Band 10 en el iPhone, sin nube ni anuncios. Sustituye a Huawei Health para lo diario: pasos, pulso, sueño, oxígeno, HRV, estrés y entrenamientos, leídos por Bluetooth y guardados solo en el teléfono. También sus alarmas, sus ajustes, el clima, hacerla sonar cuando se pierde y carátulas nuevas: archivos `.hwt` o una foto tuya.
 
